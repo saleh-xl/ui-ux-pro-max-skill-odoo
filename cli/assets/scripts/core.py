@@ -120,6 +120,7 @@ STACK_CONFIG = {
     "uno":              {"file": "stacks/uno.csv"},
     "uwp":              {"file": "stacks/uwp.csv"},
     "pyside6-qss":      {"file": "stacks/pyside6-qss.csv"},
+    "odoo":             {"file": "stacks/odoo.csv"},
 }
 
 # Common columns for all stacks
@@ -156,6 +157,7 @@ STACK_CURRENT_VERSIONS = {
     "threejs": (0, 185),
     "laravel": (13,),
     "pyside6-qss": (6, 12),
+    "odoo": (20,),
 }
 LEGACY_ONLY_STACKS = frozenset({"uwp"})
 STACK_CURRENT_APPLICABILITY = {
@@ -182,6 +184,7 @@ STACK_CURRENT_APPLICABILITY = {
     "threejs": "threejs 0.185.1",
     "laravel": "laravel 13.x",
     "pyside6-qss": "pyside6-qss 6.12",
+    "odoo": "odoo",
 }
 
 _STACK_QUERY_NAMES = {
@@ -198,6 +201,7 @@ _STACK_QUERY_NAMES = {
     "flutter": r"flutter",
     "swiftui": r"(?:ios|swiftui\s+ios)",
     "jetpack-compose": r"(?:jetpack\s*)?compose",
+    "odoo": r"odoo",
     "avalonia": r"avalonia",
     "winui": r"winui",
     "javafx": r"javafx",
