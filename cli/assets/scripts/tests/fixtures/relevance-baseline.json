@@ -3367,14 +3367,14 @@
       "diagnostics": {
         "abstained": false,
         "calibration_version": "2026-08-12-v1",
-        "margin": 8.83903590013101,
+        "margin": 8.865552949084387,
         "normalized_query": "snippet image width height editor",
         "query_rewrites": [],
         "reason": "matched",
-        "runner_up_score": 7.46274807095485,
+        "runner_up_score": 7.4921501396851315,
         "search_query": "snippet image width height editor",
         "token_coverage": 1.0,
-        "top_score": 16.30178397108586
+        "top_score": 16.35770308876952
       },
       "expectedRoute": null,
       "grades": [
@@ -3409,14 +3409,14 @@
       "diagnostics": {
         "abstained": false,
         "calibration_version": "2026-08-12-v1",
-        "margin": 10.961384152381132,
+        "margin": 11.013336056137891,
         "normalized_query": "Arabic headings look broken with tracking in an Odoo theme",
         "query_rewrites": [],
         "reason": "matched",
-        "runner_up_score": 4.693556694236205,
+        "runner_up_score": 4.706966590003659,
         "search_query": "Arabic headings look broken with tracking in an Odoo theme",
         "token_coverage": 0.875,
-        "top_score": 15.654940846617336
+        "top_score": 15.720302646141551
       },
       "expectedRoute": null,
       "grades": [
@@ -3451,14 +3451,14 @@
       "diagnostics": {
         "abstained": false,
         "calibration_version": "2026-08-12-v1",
-        "margin": 4.0814767072860345,
+        "margin": 4.079576207113437,
         "normalized_query": "publicWidget or Interaction for snippet JavaScript",
         "query_rewrites": [],
         "reason": "matched",
-        "runner_up_score": 8.208297695870783,
+        "runner_up_score": 8.24428970910358,
         "search_query": "publicWidget or Interaction for snippet JavaScript",
         "token_coverage": 1.0,
-        "top_score": 12.289774403156818
+        "top_score": 12.323865916217017
       },
       "expectedRoute": null,
       "grades": [
@@ -3493,14 +3493,14 @@
       "diagnostics": {
         "abstained": false,
         "calibration_version": "2026-08-12-v1",
-        "margin": 1.2930786109343178,
+        "margin": 1.2854824351499428,
         "normalized_query": "translations vanish after updating the module even though they are in the po file",
         "query_rewrites": [],
         "reason": "matched",
-        "runner_up_score": 9.047231719689115,
+        "runner_up_score": 9.088233947391913,
         "search_query": "translations vanish after updating the module even though they are in the po file",
         "token_coverage": 0.5,
-        "top_score": 10.340310330623433
+        "top_score": 10.373716382541856
       },
       "expectedRoute": null,
       "grades": [
@@ -3529,7 +3529,7 @@
     "typoRecoveryAt3": 1.0
   },
   "oracleFingerprint": "cae0a3f6f47658f8fdad6e1749360037730b5cfa8ae849dab2bebaf829d857a2",
-  "runtimeFingerprint": "bf9d8902ed34532bad38fbf3055f5b9f829d332c41da22c12995750abaef2ca5",
+  "runtimeFingerprint": "1dce70599d3cbc44f849c4b88ee63905a0ca8d3693037ce9a31ce93a92c27b6c",
   "samples": {
     "cases": 96,
     "designSystem": 8,

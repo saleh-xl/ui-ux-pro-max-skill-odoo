@@ -162,11 +162,22 @@ class TestOdooStack(unittest.TestCase):
                     self.assertEqual(row["Applies To"], "odoo 19.0")
 
     def test_odoo_examples_use_fictional_names(self):
+        # Example module is website_example: Odoo's theming guide prefixes custom theme modules
+        # with website_, and website treats theme_* modules as theme templates.
         for row in _rows():
             code = row["Code Good"] + " " + row["Code Bad"]
-            for module in re.findall(r"/(\w+)/static/", code):
-                with self.subTest(rule=row["No"]):
-                    self.assertEqual(module, "theme_example")
+            with self.subTest(rule=row["No"]):
+                for module in re.findall(r"/(\w+)/static/", code):
+                    self.assertEqual(module, "website_example")
+                for module in re.findall(r"['\"/](\w+)\.s_example\b", code):
+                    self.assertEqual(module, "website_example")
+                self.assertNotRegex(" ".join(row.values()), r"\btheme_[a-z]\w*")
+
+    def test_odoo_design_convention_rule_is_labelled(self):
+        row = {r["No"]: r for r in _rows()}["9"]
+        self.assertIn("design convention", row["Description"])
+        self.assertIn("not something Odoo enforces", row["Description"])
+        self.assertEqual(row["Severity"], "Medium")
 
     def test_odoo_rows_have_no_denylisted_terms(self):
         denylist = os.environ.get("UIPRO_ODOO_DENYLIST")
