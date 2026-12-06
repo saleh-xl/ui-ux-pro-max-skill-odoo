@@ -4,6 +4,8 @@
 import contextlib
 import io
 import json
+import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -144,6 +146,50 @@ class RuleTests(unittest.TestCase):
         self.assertEqual(rules({"static/src/a.js": new_js}, version=18), [8])
         self.assertEqual(rules({"static/src/a.js": legacy_js}, version=18), [])
 
+    def test_slashes_inside_url_and_strings_are_not_comments(self):
+        for first in ('.a{background:url(//cdn/x.png);}', '.a{content:"// x";}',
+                      ".a{content:'// x';}", ".a{background:url(\"//cdn/x.png\");}"):
+            with Fixture({"static/a.scss": first + "\n.b{margin-left:1px}\n"}) as fx:
+                findings, _ = check_module(fx.module, 19)
+            self.assertEqual([(f.rule, f.line) for f in findings], [(3, 2)], first)
+
+    def test_double_slash_is_not_a_comment_in_plain_css(self):
+        css = ".a{background:url(//cdn/x.png)}\n.b{margin-left:1px}\n"
+        with Fixture({"static/a.css": css}) as fx:
+            findings, _ = check_module(fx.module, 19)
+        self.assertEqual([(f.rule, f.line) for f in findings], [(3, 2)])
+
+    def test_signed_zero_letter_spacing_is_allowed(self):
+        for v in ("-0.0em", "+0", "-0", "0.0px", ".0em"):
+            self.assertEqual(rules({"static/a.scss": f".a {{ letter-spacing: {v}; }}"}), [], v)
+        self.assertEqual(rules({"static/a.scss": ".a { letter-spacing: -0.05em; }"}), [1])
+
+    def test_negated_english_scope_does_not_count(self):
+        self.assertEqual(rules({"static/a.scss": ".a:not(:lang(en)) { letter-spacing: 1px; }"}), [1])
+        self.assertEqual(rules({"static/a.scss": ":lang(en) .a:not(.b) { letter-spacing: 1px; }"}), [])
+
+    def test_img_with_gt_in_attribute_value(self):
+        xml = '<odoo><template id="t"><img t-if="a > b" width="3"/></template></odoo>'
+        self.assertEqual(rules({"views/s.xml": xml}), [2])
+        ok = '<odoo><template id="t"><img t-if="a > b" alt="width=3"/></template></odoo>'
+        self.assertEqual(rules({"views/s.xml": ok}), [])
+
+    def test_messages_follow_the_reference_matrix(self):
+        def msgs(files, version, assets=None):
+            with Fixture(files, f"{version}.0.1.0.0", assets) as fx:
+                return [f.message for f in check_module(fx.module, version)[0]]
+        m = msgs({}, 19, {"website.assets_wysiwyg": ["a.js"]})[0]
+        self.assertIn("still exists", m)
+        self.assertIn("website.website_builder_assets", m)
+        js = 'import publicWidget from "@web/legacy/js/public/public_widget";'
+        m19 = msgs({"static/a.js": js}, 19)[0]
+        self.assertIn("still ships", m19)
+        self.assertIn("removed in 20.0", m19)
+        m20 = msgs({"static/a.js": js}, 20)[0]
+        self.assertIn("absent on 20.0", m20)
+        m18 = msgs({"static/a.js": 'import { Interaction } from "@web/public/interaction";'}, 18)[0]
+        self.assertIn("absent on 18.0", m18)
+
     def test_comments_are_ignored(self):
         scss = ("/* margin-left: 1px; letter-spacing: 2px */\n"
                 "// float: left;\n"
@@ -187,7 +233,8 @@ class CliTests(unittest.TestCase):
         self.assertEqual(len(skipped), 3)
         for n in ("#5", "#6", "#8"):
             self.assertTrue(any(s.startswith(n) for s in skipped), n)
-        self.assertIn("skipped", err)
+        self.assertEqual(err.strip(), "skipped (no Odoo version, pass --odoo): "
+                         "#5 bundle keys, #6 manifest version, #8 public JS import")
         data = json.loads(out_json)
         self.assertIsNone(data["version"])
         self.assertEqual(data["skipped"], skipped)
@@ -210,9 +257,12 @@ class CliTests(unittest.TestCase):
 
     def test_check_cli_arabic_path_utf8(self):
         view = '<odoo><template id="t"><p>مرحبا بالعالم</p></template></odoo>'
+        env = {k: v for k, v in os.environ.items() if k not in ("PYTHONIOENCODING", "PYTHONUTF8")}
         with Fixture({"views/s.xml": view}, name="مجلد تجريبي") as fx:
-            code, out, _ = run_cli([str(fx.module)])
-        self.assertEqual(code, 0)
+            proc = subprocess.run([sys.executable, str(SCRIPTS_DIR / "odoo_check.py"), str(fx.module)],
+                                  capture_output=True, env=env)
+            out = proc.stdout.decode("utf-8")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertIn("مجلد تجريبي", out)
 
 
