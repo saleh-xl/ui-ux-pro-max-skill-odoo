@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Odoo theme generator: the builder profile (Odoo 19.0 and 20.0)."""
+"""Odoo theme generator: the legacy profile (Odoo 17.0, 18.0) and the builder profile (19.0, 20.0)."""
 
 import ast
 import contextlib
@@ -21,31 +21,65 @@ if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
 import odoo_theme  # noqa: E402
-from odoo_rules import PROFILE_BUNDLES, check_module  # noqa: E402
+from odoo_rules import PROFILE_BUNDLES, check_module, profile_for  # noqa: E402
+from odoo_templates import DEFAULT_COLORS  # noqa: E402
 from odoo_theme import CORE_MODULE_NAMES, generate_theme, main  # noqa: E402
 
+VERSIONS = (17, 18, 19, 20)
+LEGACY_VERSIONS = (17, 18)
 BUILDER_VERSIONS = (19, 20)
 MODULE = "website_example"
 HEX_RE = re.compile(r"#[0-9a-fA-F]{3,8}\b")
+ODOO_MODULE_HEADER = "/** @odoo-module **/"
+
+# Odoo's default palette 'base-1' on each branch, read from the source (colour 1 is
+# $o-enterprise-color = #714B67 in web/static/src/scss/primary_variables.scss).
+EXPECTED_DEFAULT_COLORS = {
+    17: ("#714B67", "#8595A2", "#F3F2F2", "#FFFFFF", "#111827"),
+    18: ("#714B67", "#2D3142", "#F3F2F2", "#FFFFFF", "#111827"),
+    19: ("#714B67", "#F0CDA8", "#F6F5F4", "#FFFFFF", "#1B1319"),
+    20: ("#714B67", "#F0CDA8", "#F6F5F4", "#FFFFFF", "#1B1319"),
+}
+PALETTE_SOURCE = {
+    17: "addons/web_editor/static/src/scss/web_editor.variables.scss",
+    18: "addons/web_editor/static/src/scss/web_editor.variables.scss",
+    19: "addons/html_editor/static/src/scss/html_editor.variables.scss",
+    20: "addons/html_editor/static/src/scss/html_editor.variables.scss",
+}
+BUILDER_ONLY_BUNDLES = ("website.website_builder_assets", "website.assets_inside_builder_iframe",
+                        "website.assets_theme_colors_preview")
 
 
 def expected_files(module, odoo):
+    s = f"s_{module}_hero"
     files = {
         "__init__.py", "__manifest__.py", "hooks.py", "README.md", "tools/audit.md",
-        "views/layout.xml", f"views/snippets/s_{module}_hero.xml", "views/snippets/snippets.xml",
+        "views/layout.xml", f"views/snippets/{s}.xml", "views/snippets/snippets.xml",
         "static/src/scss/primary_variables.scss", "static/src/scss/tokens.scss",
         "static/src/scss/typography.scss", "static/src/scss/components.scss",
         "static/src/scss/layout.scss",
-        f"static/src/snippets/s_{module}_hero/hero.scss",
-        f"static/src/snippets/s_{module}_hero/hero.js",
-        "static/src/website_builder/hero_option.xml",
+        f"static/src/snippets/{s}/hero.scss",
+        f"static/src/snippets/{s}/hero.js",
         f"static/tests/tours/{module}_editor.js",
         "i18n/ar.po", "i18n/en.po",
         "tests/__init__.py", "tests/test_install.py", "tests/test_guards.py", "tests/test_tour.py",
     }
-    if odoo == 19:  # 19.0 declares options as a JS plugin class; 20.0 in XML only
-        files.add("static/src/website_builder/hero_option.js")
+    if odoo in BUILDER_VERSIONS:
+        files.add("static/src/website_builder/hero_option.xml")
+        if odoo == 19:  # 19.0 declares options as a JS plugin class; 20.0 in XML only
+            files.add("static/src/website_builder/hero_option.js")
+    else:  # 17.0/18.0: XML option in website.snippet_options + option class in the editor bundle
+        files.add(f"views/snippets/{s}_options.xml")
+        files.add("static/src/editor/hero_option.js")
+        if odoo == 17:  # 17.0 shows each block with its t-thumbnail image
+            files.add(f"static/src/img/snippets_thumbs/{s}.svg")
     return files
+
+
+def option_xml_path(odoo):
+    if odoo in BUILDER_VERSIONS:
+        return "static/src/website_builder/hero_option.xml"
+    return f"views/snippets/s_{MODULE}_hero_options.xml"
 
 
 def run_cli(argv):
@@ -63,6 +97,10 @@ def all_files(root):
 
 def read(path):
     return Path(path).read_text(encoding="utf-8")
+
+
+def write(path, text):
+    Path(path).write_text(text, encoding="utf-8", newline="\n")
 
 
 def po_entries(text):
@@ -92,9 +130,9 @@ class Generated:
         self.tmp.cleanup()
 
 
-class BuilderProfileTests(unittest.TestCase):
+class GeneratorTests(unittest.TestCase):
     def test_generates_expected_file_set(self):
-        for odoo in BUILDER_VERSIONS:
+        for odoo in VERSIONS:
             with self.subTest(odoo=odoo), Generated(odoo) as gen:
                 self.assertEqual(gen.module, Path(gen.tmp.name) / MODULE)
                 self.assertEqual(set(all_files(gen.module)), expected_files(MODULE, odoo))
@@ -103,15 +141,17 @@ class BuilderProfileTests(unittest.TestCase):
                                  "nothing may be left next to the module (temp folders)")
 
     def test_manifest_is_literal_and_versioned(self):
-        for odoo in BUILDER_VERSIONS:
+        for odoo in VERSIONS:
             with self.subTest(odoo=odoo), Generated(odoo) as gen:
+                profile = profile_for(odoo)
                 manifest = ast.literal_eval(read(gen.module / "__manifest__.py"))
                 self.assertEqual(manifest["version"], f"{odoo}.0.1.0.0")
                 self.assertEqual(manifest["depends"], ["website"])
                 self.assertEqual(manifest["license"], "LGPL-3")
                 self.assertEqual(manifest["pre_init_hook"], "pre_init_hook")
                 self.assertEqual(manifest["post_init_hook"], "post_init_hook")
-                self.assertLessEqual(set(manifest["assets"]), set(PROFILE_BUNDLES["builder"].values()))
+                self.assertLessEqual(set(manifest["assets"]), set(PROFILE_BUNDLES[profile].values()))
+                self.assertIn(PROFILE_BUNDLES[profile]["editor"], manifest["assets"])
                 self.assertNotIn("website.assets_theme_colors_preview", manifest["assets"])
                 self.assertEqual(manifest["assets"]["web._assets_primary_variables"],
                                  [f"{MODULE}/static/src/scss/primary_variables.scss"])
@@ -119,6 +159,9 @@ class BuilderProfileTests(unittest.TestCase):
                     self.assertTrue((gen.module / rel).is_file(), rel)
                 # views load before the template that calls them (snippets.xml calls each snippet)
                 self.assertEqual(manifest["data"][-1], "views/snippets/snippets.xml")
+                self.assertEqual(sorted(manifest["data"]),
+                                 sorted(f for f in expected_files(MODULE, odoo)
+                                        if f.startswith("views/")))
                 frontend = manifest["assets"]["web.assets_frontend"]
                 order = [f"{MODULE}/static/src/scss/{n}.scss"
                          for n in ("tokens", "typography", "components", "layout")]
@@ -126,19 +169,23 @@ class BuilderProfileTests(unittest.TestCase):
                 hooks = read(gen.module / "hooks.py")
                 self.assertIn("def pre_init_hook(env)", hooks)
                 self.assertIn("def post_init_hook(env)", hooks)
+                # 17.0 has no res.lang._activate_and_install_lang (added in 18.0)
+                self.assertEqual("._activate_and_install_lang(" in hooks, odoo >= 18)
+                if odoo == 17:
+                    self.assertIn("toggle_active()", hooks)
                 self.assertIn("from . import hooks", read(gen.module / "__init__.py"))
                 self.assertIn("from .hooks import", read(gen.module / "__init__.py"))
 
     def test_xml_files_parse(self):
-        for odoo in BUILDER_VERSIONS:
+        for odoo in VERSIONS:
             with self.subTest(odoo=odoo), Generated(odoo) as gen:
                 xml_files = [p for p in gen.module.rglob("*.xml")]
                 self.assertGreaterEqual(len(xml_files), 4)
-                for path in xml_files:
+                for path in [*xml_files, *gen.module.rglob("*.svg")]:
                     ET.parse(path)  # raises on malformed XML
 
     def test_no_pot_and_identity_ar_po(self):
-        for odoo in BUILDER_VERSIONS:
+        for odoo in VERSIONS:
             with self.subTest(odoo=odoo), Generated(odoo) as gen:
                 i18n = gen.module / "i18n"
                 self.assertEqual(sorted(p.name for p in i18n.iterdir()), ["ar.po", "en.po"])
@@ -155,9 +202,30 @@ class BuilderProfileTests(unittest.TestCase):
                     self.assertTrue(msgstr and msgstr != msgid, f"en.po lacks a translation of {msgid}")
                     self.assertIn(msgid, sources, "every msgid is a text of the generated templates")
 
+    def test_po_occurrences_point_at_generated_files(self):
+        # Legacy options are view terms of the options view; builder options are code terms.
+        for odoo in VERSIONS:
+            with self.subTest(odoo=odoo), Generated(odoo) as gen:
+                template_ids = set()
+                for path in (gen.module / "views").rglob("*.xml"):
+                    template_ids |= {f"{MODULE}.{t.get('id')}" for t in ET.parse(path).iter("template")}
+                for lang in ("ar", "en"):
+                    text = read(gen.module / f"i18n/{lang}.po")
+                    occurrences = re.findall(r"^#: (\S+)$", text, re.M)
+                    self.assertTrue(occurrences)
+                    for occ in occurrences:
+                        if occ.startswith("code:"):
+                            rel = occ[len(f"code:addons/{MODULE}/"):-len(":0")]
+                            self.assertTrue((gen.module / rel).is_file(), occ)
+                        else:
+                            xmlid = occ.split("arch_db:", 1)[1]
+                            self.assertIn(xmlid, template_ids, occ)
+                    has_code_terms = "#. odoo-javascript" in text
+                    self.assertEqual(has_code_terms, odoo in BUILDER_VERSIONS)
+
     def test_colors_and_fonts_land_in_primary_variables(self):
         colors = ("#123456", "#abcdef", "#F5F0E6", "#FFFFFF", "#1A1A1A")
-        for odoo in BUILDER_VERSIONS:
+        for odoo in VERSIONS:
             with self.subTest(odoo=odoo), Generated(odoo, colors=colors, heading_font="Noto Kufi Arabic",
                                                     body_font="Cairo") as gen:
                 primary = read(gen.module / "static/src/scss/primary_variables.scss")
@@ -170,18 +238,24 @@ class BuilderProfileTests(unittest.TestCase):
                 self.assertIn("Noto+Kufi+Arabic", primary)
                 self.assertIn("'headings-font': 'Noto Kufi Arabic'", primary)
                 self.assertIn("'font': 'Cairo'", primary)
+                # 'default-headings-font' is a website value from 19.0 only
+                self.assertEqual("'default-headings-font'" in primary, odoo >= 19)
                 for scss in gen.module.rglob("*.scss"):
                     if scss.name != "primary_variables.scss":
                         self.assertIsNone(HEX_RE.search(read(scss)), f"hex colour in {scss.name}")
 
     def test_defaults_use_odoo_palette_and_no_font_override(self):
-        for odoo in BUILDER_VERSIONS:
+        self.assertEqual(set(DEFAULT_COLORS), set(VERSIONS), "one explicit palette per version")
+        self.assertNotIn("DEFAULT_COLORS.get(", read(SCRIPTS_DIR / "odoo_theme.py"))
+        for odoo in VERSIONS:
             with self.subTest(odoo=odoo), Generated(odoo) as gen:
+                self.assertEqual(tuple(DEFAULT_COLORS[odoo]), EXPECTED_DEFAULT_COLORS[odoo])
                 primary = read(gen.module / "static/src/scss/primary_variables.scss")
-                for color in ("#714B67", "#F0CDA8", "#F6F5F4", "#FFFFFF", "#1B1319"):
+                for color in EXPECTED_DEFAULT_COLORS[odoo]:
                     self.assertIn(color, primary)
-                self.assertIn(f"/blob/{odoo}.0/addons/html_editor/static/src/scss/html_editor.variables.scss",
-                              primary, "the default palette cites its source")
+                self.assertIn(f"/blob/{odoo}.0/{PALETTE_SOURCE[odoo]}", primary,
+                              "the default palette cites its source")
+                self.assertIn(f"/blob/{odoo}.0/addons/web/static/src/scss/primary_variables.scss", primary)
                 self.assertNotIn("$o-theme-font-configs", primary)
                 self.assertNotIn("'font':", primary)
                 manifest = ast.literal_eval(read(gen.module / "__manifest__.py"))
@@ -189,39 +263,99 @@ class BuilderProfileTests(unittest.TestCase):
 
     def test_options_differ_per_version_and_toggle_one_class(self):
         cls = f"o_{MODULE}_hero_tinted"
-        for odoo in BUILDER_VERSIONS:
+        for odoo in VERSIONS:
             with self.subTest(odoo=odoo), Generated(odoo) as gen:
-                option_xml = read(gen.module / "static/src/website_builder/hero_option.xml")
-                self.assertEqual(re.findall(r"classAction=\"'([^']+)'\"", option_xml), [cls])
-                self.assertNotRegex(option_xml, r"styleAction|attributeAction")
+                option_xml = read(gen.module / option_xml_path(odoo))
+                if odoo in BUILDER_VERSIONS:
+                    self.assertEqual(re.findall(r"classAction=\"'([^']+)'\"", option_xml), [cls])
+                    self.assertNotRegex(option_xml, r"styleAction|attributeAction")
+                else:
+                    self.assertEqual(re.findall(r'data-select-class="([^"]*)"', option_xml), [cls])
+                    self.assertNotRegex(option_xml, r"data-select-style|data-css-property|data-select-data-attribute")
+                    self.assertIn('inherit_id="website.snippet_options"', option_xml)
+                    self.assertIn(f'data-selector=".s_{MODULE}_hero"', option_xml)
+                    data_js = re.search(r'data-js="([^"]+)"', option_xml).group(1)
+                    js = read(gen.module / "static/src/editor/hero_option.js")
+                    self.assertTrue(js.startswith(ODOO_MODULE_HEADER))
+                    self.assertIn('from "@web_editor/js/editor/snippets.options"', js)
+                    self.assertIn(f"options.registry.{data_js} = options.Class.extend(", js)
+                    self.assertNotRegex(js, r"selectStyle|css\(|\.style\.")
+                    manifest = ast.literal_eval(read(gen.module / "__manifest__.py"))
+                    self.assertEqual(manifest["assets"]["website.assets_wysiwyg"],
+                                     [f"{MODULE}/static/src/editor/**/*"])
                 if odoo == 19:
                     js = read(gen.module / "static/src/website_builder/hero_option.js")
                     self.assertIn("extends BaseOptionComponent", js)
                     self.assertIn("builder_options:", js)
                     self.assertIn('registry.category("website-plugins")', js)
                     self.assertNotIn("website.BuilderOptions", option_xml)
-                else:
+                elif odoo == 20:
                     self.assertIn('t-inherit="website.BuilderOptions"', option_xml)
                     self.assertIn("//t[@id='snippet_specific_options']", option_xml)
                     self.assertIn(f'selector=".s_{MODULE}_hero"', option_xml)
                 # the effect of the class lives in SCSS
                 self.assertIn(f".{cls}", read(gen.module / f"static/src/snippets/s_{MODULE}_hero/hero.scss"))
 
+    def test_snippet_registration_per_version(self):
+        for odoo in VERSIONS:
+            with self.subTest(odoo=odoo), Generated(odoo) as gen:
+                snippets = read(gen.module / "views/snippets/snippets.xml")
+                if odoo == 17:  # panels with thumbnails, no groups
+                    self.assertIn("//div[@id='snippet_structure']/div[hasclass('o_panel_body')]", snippets)
+                    thumb = f"/{MODULE}/static/src/img/snippets_thumbs/s_{MODULE}_hero.svg"
+                    self.assertIn(f't-thumbnail="{thumb}"', snippets)
+                    self.assertNotIn("group=", snippets)
+                else:
+                    self.assertIn("//snippets[@id='snippet_structure']", snippets)
+                    self.assertIn('group="intro"', snippets)
+                    self.assertNotIn("t-thumbnail", snippets)
+
     def test_interaction_and_tour(self):
-        for odoo in BUILDER_VERSIONS:
+        for odoo in VERSIONS:
             with self.subTest(odoo=odoo), Generated(odoo) as gen:
                 js = read(gen.module / f"static/src/snippets/s_{MODULE}_hero/hero.js")
-                self.assertIn('from "@web/public/interaction"', js)
-                self.assertIn('registry.category("public.interactions")', js)
+                if odoo in BUILDER_VERSIONS:
+                    self.assertIn('from "@web/public/interaction"', js)
+                    self.assertIn('registry.category("public.interactions")', js)
+                else:
+                    self.assertIn('from "@web/legacy/js/public/public_widget"', js)
+                    self.assertIn("publicWidget.registry.", js)
+                    self.assertIn("disabledInEditableMode: true", js)
+                    self.assertIn("this.editableMode", js)
+                    self.assertIn("destroy()", js)
                 tour = read(gen.module / f"static/tests/tours/{MODULE}_editor.js")
                 self.assertIn(f'"{MODULE}_editor"', tour)
                 self.assertIn("registerWebsitePreviewTour", tour)
+                self.assertEqual("test: true" in tour, odoo == 17, "18.0's tour schema has no test key")
+                if odoo == 17:  # 17.0 transpiles only files that carry the annotation
+                    for path in gen.module.rglob("*.js"):
+                        self.assertTrue(read(path).startswith(ODOO_MODULE_HEADER), path.name)
+                    self.assertIn('import wTourUtils from "@website/js/tours/tour_utils"', tour)
+                    self.assertIn("iframe .", tour)
+                    self.assertNotIn(":iframe", tour)
+                else:
+                    self.assertIn(":iframe .", tour)
                 launcher = read(gen.module / "tests/test_tour.py")
                 self.assertIn(f"'{MODULE}_editor'", launcher)
                 self.assertIn("websocket", launcher)
 
+    def test_legacy_has_no_builder_files(self):
+        for odoo in LEGACY_VERSIONS:
+            with self.subTest(odoo=odoo), Generated(odoo) as gen:
+                files = all_files(gen.module)
+                self.assertFalse([f for f in files if f.startswith("static/src/website_builder/")])
+                manifest = ast.literal_eval(read(gen.module / "__manifest__.py"))
+                for key in manifest["assets"]:
+                    self.assertNotIn(key, BUILDER_ONLY_BUNDLES)
+                    self.assertFalse(key.startswith("html_builder."), key)
+                for path in gen.module.rglob("*.js"):
+                    text = read(path)
+                    for needle in ("@web/public/interaction", "@html_builder/", "@html_editor/",
+                                   "public.interactions", "website-plugins"):
+                        self.assertNotIn(needle, text, f"{needle} in {path.name}")
+
     def test_generated_module_passes_checker(self):
-        for odoo in BUILDER_VERSIONS:
+        for odoo in VERSIONS:
             with self.subTest(odoo=odoo), Generated(odoo, colors=("#111", "#222", "#333", "#444", "#555"),
                                                     heading_font="Tajawal", body_font="Cairo") as gen:
                 findings, skipped = check_module(gen.module, odoo)
@@ -229,18 +363,59 @@ class BuilderProfileTests(unittest.TestCase):
                 self.assertEqual(skipped, [])
 
     def test_generated_guards_pass_and_catch_violations(self):
-        for odoo in BUILDER_VERSIONS:
+        for odoo in VERSIONS:
             with self.subTest(odoo=odoo), Generated(odoo) as gen:
                 guards = load_generated_guards(gen.module / "tests/test_guards.py")
                 self.assertEqual(guards.find_violations(gen.module), [])
                 scss = gen.module / "static/src/scss/layout.scss"
-                scss.write_text(read(scss) + "\n.x { margin-left: 1rem; letter-spacing: .1em; outline: none; }\n",
-                                encoding="utf-8", newline="\n")
+                write(scss, read(scss) + "\n.x { margin-left: 1rem; letter-spacing: .1em; outline: none; }\n")
                 view = gen.module / f"views/snippets/s_{MODULE}_hero.xml"
-                view.write_text(read(view).replace("<img ", '<img width="10" '), encoding="utf-8", newline="\n")
+                write(view, read(view).replace("<img ", '<img width="10" '))
                 (gen.module / f"i18n/{MODULE}.pot").write_text("", encoding="utf-8")
                 rules = sorted({rule for rule, _ in guards.find_violations(gen.module)})
                 self.assertEqual(rules, [1, 2, 3, 4, 7])
+
+    def test_generated_guards_agree_with_checker(self):
+        # Cases where the guards used to differ from odoo_rules (Task 5 review).
+        cases = {
+            "quoted width": ("view", '<img title="width=3 height=4" '),
+            "zero !important": ("scss", ".x { letter-spacing: 0 !important; }"),
+            "after nested block": ("scss", ".x { .y { color: red; } letter-spacing: .1em; }"),
+            "after nested block 2": ("scss", ".x { .y { color: red; } margin-left: 1rem; }"),
+            "pot without en.po": ("pot", ""),
+        }
+        expected = {"quoted width": [], "zero !important": [], "after nested block": [1],
+                    "after nested block 2": [3], "pot without en.po": []}
+        for name, (kind, text) in cases.items():
+            with self.subTest(case=name), Generated(19) as gen:
+                guards = load_generated_guards(gen.module / "tests/test_guards.py")
+                if kind == "view":
+                    view = gen.module / f"views/snippets/s_{MODULE}_hero.xml"
+                    write(view, read(view).replace("<img ", text))
+                elif kind == "scss":
+                    scss = gen.module / "static/src/scss/layout.scss"
+                    write(scss, read(scss) + "\n" + text + "\n")
+                else:
+                    (gen.module / "i18n/en.po").unlink()
+                    (gen.module / f"i18n/{MODULE}.pot").write_text("", encoding="utf-8")
+                guard_rules = sorted({rule for rule, _ in guards.find_violations(gen.module)})
+                checker_rules = sorted({f.rule for f in check_module(gen.module, None)[0]})
+                self.assertEqual(guard_rules, expected[name])
+                self.assertEqual(guard_rules, checker_rules)
+
+    def test_generated_tour_skips_without_websocket(self):
+        for odoo in VERSIONS:
+            with self.subTest(odoo=odoo), Generated(odoo) as gen:
+                launcher = read(gen.module / "tests/test_tour.py")
+                self.assertNotIn("self.fail(", launcher)
+                self.assertIn('unittest.SkipTest("websocket-client not installed; tour not run")', launcher)
+                self.assertIn("websocket-client", read(gen.module / "README.md"))
+                module = load_generated_module(gen.module / "tests/test_tour.py", {"websocket": None})
+                result = unittest.TestResult()
+                unittest.defaultTestLoader.loadTestsFromTestCase(module.TestEditorTour).run(result)
+                self.assertEqual(result.errors + result.failures, [])
+                self.assertEqual([reason for _, reason in result.skipped],
+                                 ["websocket-client not installed; tour not run"])
 
     def test_refuses_non_empty_output_dir_and_writes_nothing(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -254,15 +429,56 @@ class BuilderProfileTests(unittest.TestCase):
             self.assertEqual(sorted(p.name for p in Path(tmp).iterdir()), [MODULE])
 
     def test_existing_empty_folder_is_used(self):
+        for odoo in VERSIONS:
+            with self.subTest(odoo=odoo), tempfile.TemporaryDirectory() as tmp:
+                (Path(tmp) / MODULE).mkdir()
+                code, _, err = run_cli([MODULE, "--odoo", str(odoo), "--output-dir", tmp])
+                self.assertEqual(code, 0, err)
+                self.assertIn(f"{MODULE}/__manifest__.py", all_files(tmp))
+
+    def test_output_dir_that_is_a_file_exits_2(self):
         with tempfile.TemporaryDirectory() as tmp:
+            blocker = Path(tmp) / "blocker.txt"
+            blocker.write_text("x", encoding="utf-8")
+            for out in (blocker, blocker / "below"):
+                with self.subTest(out=out.name):
+                    code, out_text, err = run_cli([MODULE, "--odoo", "18", "--output-dir", str(out)])
+                    self.assertEqual(code, 2)
+                    self.assertIn("odoo_theme:", err)
+                    self.assertNotIn("Traceback", err + out_text)
+                    self.assertEqual(all_files(tmp), ["blocker.txt"])
+                    self.assertEqual(read(blocker), "x")
+
+    def test_temp_folder_failure_leaves_nothing(self):
+        def fail(*args, **kwargs):
+            raise OSError("no temp folder")
+
+        for nested in ("", "new/deeper"):
+            with self.subTest(nested=nested), tempfile.TemporaryDirectory() as tmp, \
+                    mock.patch.object(odoo_theme.tempfile, "mkdtemp", fail):
+                code, _, err = run_cli([MODULE, "--odoo", "17", "--output-dir", str(Path(tmp, nested))])
+                self.assertEqual(code, 2)
+                self.assertIn("no temp folder", err)
+                self.assertEqual(list(Path(tmp).iterdir()), [])
+
+    def test_failed_replace_keeps_existing_empty_target(self):
+        def fail(src, dst):
+            raise OSError("replace refused")
+
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(odoo_theme.os, "replace", fail):
             (Path(tmp) / MODULE).mkdir()
-            code, _, err = run_cli([MODULE, "--odoo", "20", "--output-dir", tmp])
-            self.assertEqual(code, 0, err)
-            self.assertIn(f"{MODULE}/__manifest__.py", all_files(tmp))
+            code, _, err = run_cli([MODULE, "--odoo", "18", "--output-dir", tmp])
+            self.assertEqual(code, 2)
+            self.assertIn("replace refused", err)
+            self.assertEqual([p.name for p in Path(tmp).iterdir()], [MODULE])
+            self.assertTrue((Path(tmp) / MODULE).is_dir())
+            self.assertEqual(list((Path(tmp) / MODULE).iterdir()), [])
 
     def test_rejects_invalid_or_core_module_name(self):
         self.assertIn("website", CORE_MODULE_NAMES)
-        for name in ("Bad-Name", "1theme", "website", "ab", "theme_example"):
+        names = ("Bad-Name", "1theme", "website", "ab", "theme_example", "website_event",
+                 "website_slides", "website_payment", "website_livechat", "website_sale_stock")
+        for name in names:
             with self.subTest(name=name), tempfile.TemporaryDirectory() as tmp:
                 code, _, err = run_cli([name, "--odoo", "19", "--output-dir", tmp])
                 self.assertEqual(code, 2)
@@ -271,17 +487,35 @@ class BuilderProfileTests(unittest.TestCase):
                 if name == "theme_example":
                     self.assertIn("website_example", err)
 
+    def test_core_module_names_are_a_sorted_literal(self):
+        tree = ast.parse(read(SCRIPTS_DIR / "odoo_theme.py"))
+        literal = next(node.value for node in tree.body if isinstance(node, ast.Assign)
+                       and any(getattr(t, "id", "") == "CORE_MODULE_NAMES" for t in node.targets))
+        self.assertIsInstance(literal, ast.Set)
+        names = [elt.value for elt in literal.elts]
+        self.assertEqual(names, sorted(names))
+        self.assertEqual(len(names), len(set(names)))
+        brief = {"web", "website", "website_sale", "website_blog", "website_crm", "website_mass_mailing",
+                 "base", "mail", "portal", "theme_default", "html_builder", "web_editor", "html_editor"}
+        self.assertLessEqual(brief, CORE_MODULE_NAMES)
+        self.assertLessEqual({"website_event", "website_forum", "website_slides", "website_payment",
+                              "website_livechat", "website_hr_recruitment", "website_sale_loyalty"},
+                             CORE_MODULE_NAMES)
+
     def test_rejects_bad_colors_fonts_and_versions(self):
         cases = (
             ["--colors", "#123,#456"],
             ["--colors", "red,#111,#222,#333,#444"],
+            ["--colors", ""],
+            ["--colors", "#111,#222,#333,#444,#555,"],
             ["--heading-font", "Cairo; } body { color: red"],
             ["--body-font", "'Cairo'"],
         )
         for extra in cases:
             with self.subTest(extra=extra), tempfile.TemporaryDirectory() as tmp:
-                code, _, _ = run_cli([MODULE, "--odoo", "19", "--output-dir", tmp, *extra])
+                code, _, err = run_cli([MODULE, "--odoo", "19", "--output-dir", tmp, *extra])
                 self.assertEqual(code, 2)
+                self.assertIn("odoo_theme:", err)
                 self.assertEqual(list(Path(tmp).iterdir()), [])
         with tempfile.TemporaryDirectory() as tmp:
             code, _, _ = run_cli([MODULE, "--odoo", "16", "--output-dir", tmp])
@@ -307,13 +541,25 @@ class BuilderProfileTests(unittest.TestCase):
                 self.assertIn("disk full", err)
                 self.assertEqual(list(Path(tmp).iterdir()), [])
 
+    def test_next_hint_keeps_the_path_as_given(self):
+        # resolve() turns a mapped drive into a UNC path; the hint must not use it.
+        unc = Path("//unc-host/share/elsewhere")
+        with tempfile.TemporaryDirectory() as tmp, \
+                mock.patch.object(Path, "resolve", lambda self, strict=False: unc):
+            code, out, err = run_cli([MODULE, "--odoo", "20", "--output-dir", tmp])
+            self.assertEqual(code, 0, err)
+            self.assertNotIn("unc-host", out)
+            self.assertIn(os.path.abspath(os.path.join(tmp, MODULE)), out)
+            self.assertIn(os.path.join(os.path.dirname(os.path.abspath(odoo_theme.__file__)), "odoo_check.py"), out)
+
     def test_files_are_utf8_with_lf(self):
-        with Generated(19) as gen:
-            for path in gen.module.rglob("*"):
-                if path.is_file():
-                    data = path.read_bytes()
-                    data.decode("utf-8")
-                    self.assertNotIn(b"\r\n", data, path.name)
+        for odoo in VERSIONS:
+            with self.subTest(odoo=odoo), Generated(odoo) as gen:
+                for path in gen.module.rglob("*"):
+                    if path.is_file():
+                        data = path.read_bytes()
+                        data.decode("utf-8")
+                        self.assertNotIn(b"\r\n", data, path.name)
 
     def test_generate_arabic_display_name(self):
         name = "ثيم تجريبي"
@@ -334,20 +580,27 @@ class BuilderProfileTests(unittest.TestCase):
             self.assertEqual(findings, [])
 
 
-def load_generated_guards(path):
-    """Import a generated tests/test_guards.py with a stand-in for the odoo package."""
+def load_generated_module(path, extra_modules=None):
+    """Import a generated test file with a stand-in for the odoo package."""
     fake_odoo = types.ModuleType("odoo")
     fake_tests = types.ModuleType("odoo.tests")
     fake_common = types.ModuleType("odoo.tests.common")
     fake_common.BaseCase = unittest.TestCase
+    fake_common.TransactionCase = unittest.TestCase
+    fake_common.HttpCase = unittest.TestCase
     fake_common.tagged = lambda *tags: (lambda cls: cls)
     fake_odoo.tests, fake_tests.common = fake_tests, fake_common
     stubs = {"odoo": fake_odoo, "odoo.tests": fake_tests, "odoo.tests.common": fake_common}
+    stubs.update(extra_modules or {})
     with mock.patch.dict(sys.modules, stubs):
-        spec = importlib.util.spec_from_file_location("generated_test_guards", path)
+        spec = importlib.util.spec_from_file_location(f"generated_{path.stem}", path)
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
     return module
+
+
+def load_generated_guards(path):
+    return load_generated_module(path)
 
 
 if __name__ == "__main__":

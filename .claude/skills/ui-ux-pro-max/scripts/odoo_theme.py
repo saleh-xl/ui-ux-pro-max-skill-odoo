@@ -29,9 +29,88 @@ if sys.stderr.encoding and sys.stderr.encoding.lower() != 'utf-8':
     sys.stderr = io.TextIOWrapper(sys.stderr.buffer, encoding='utf-8')
 
 MODULE_NAME_RE = re.compile(r"^[a-z][a-z0-9_]{2,}$")
+# Odoo module names a generated module must not take (it would shadow the core addon): the base
+# modules the theme builds on, plus every website* addon of odoo/odoo branches 17.0, 18.0, 19.0 and
+# 20.0 (union of the addons/ folder listings, https://github.com/odoo/odoo/tree/<N>.0/addons,
+# read on 2026-12-06). theme_* names are refused separately (validate_module_name).
 CORE_MODULE_NAMES = {
-    "web", "website", "website_sale", "website_blog", "website_crm", "website_mass_mailing", "base",
-    "mail", "portal", "theme_default", "html_builder", "web_editor", "html_editor",
+    "base",
+    "html_builder",
+    "html_editor",
+    "mail",
+    "portal",
+    "theme_default",
+    "web",
+    "web_editor",
+    "website",
+    "website_address_autocomplete",
+    "website_blog",
+    "website_cf_turnstile",
+    "website_crm",
+    "website_crm_iap_reveal",
+    "website_crm_livechat",
+    "website_crm_partner_assign",
+    "website_crm_sms",
+    "website_customer",
+    "website_event",
+    "website_event_booth",
+    "website_event_booth_exhibitor",
+    "website_event_booth_sale",
+    "website_event_booth_sale_exhibitor",
+    "website_event_crm",
+    "website_event_exhibitor",
+    "website_event_jitsi",
+    "website_event_meet",
+    "website_event_meet_quiz",
+    "website_event_sale",
+    "website_event_track",
+    "website_event_track_live",
+    "website_event_track_live_quiz",
+    "website_event_track_quiz",
+    "website_form_project",
+    "website_forum",
+    "website_google_map",
+    "website_hr_recruitment",
+    "website_hr_recruitment_livechat",
+    "website_jitsi",
+    "website_links",
+    "website_livechat",
+    "website_mail",
+    "website_mail_group",
+    "website_mass_mailing",
+    "website_mass_mailing_event",
+    "website_mass_mailing_sms",
+    "website_membership",
+    "website_partner",
+    "website_partnership",
+    "website_payment",
+    "website_payment_authorize",
+    "website_profile",
+    "website_project",
+    "website_sale",
+    "website_sale_autocomplete",
+    "website_sale_collect",
+    "website_sale_collect_wishlist",
+    "website_sale_comparison",
+    "website_sale_comparison_wishlist",
+    "website_sale_gelato",
+    "website_sale_loyalty",
+    "website_sale_mass_mailing",
+    "website_sale_mondialrelay",
+    "website_sale_mrp",
+    "website_sale_picking",
+    "website_sale_product_configurator",
+    "website_sale_project",
+    "website_sale_slides",
+    "website_sale_stock",
+    "website_sale_stock_wishlist",
+    "website_sale_wishlist",
+    "website_slides",
+    "website_slides_forum",
+    "website_slides_survey",
+    "website_sms",
+    "website_timesheet",
+    "website_twitter",
 }
 HEX_COLOR_RE = re.compile(r"^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$")
 # Google Fonts family names: letters, digits, spaces and hyphens (safe inside SCSS strings).
@@ -85,7 +164,7 @@ def generate_theme(module, odoo, display_name, output_dir, shop=False, colors=No
     validate_module_name(module)
     if odoo not in SUPPORTED_VERSIONS:
         raise GenerateError(f"unsupported Odoo version {odoo!r} (supported: 17, 18, 19, 20)")
-    colors = _check_colors(list(colors) if colors else list(DEFAULT_COLORS.get(odoo, DEFAULT_COLORS[20])))
+    colors = _check_colors(list(DEFAULT_COLORS[odoo] if colors is None else colors))
     ctx = {
         "module": module,
         "display_name": (display_name or "").strip() or module.replace("_", " ").title(),
@@ -101,24 +180,36 @@ def generate_theme(module, odoo, display_name, output_dir, shop=False, colors=No
 
     output_dir = Path(output_dir)
     target = output_dir / module
-    if target.exists() and (not target.is_dir() or any(target.iterdir())):
-        raise GenerateError(f"{target} already exists and is not empty; choose another --output-dir")
-
     created_root = None  # outermost folder this call creates, removed again on failure
-    if not output_dir.exists():
-        created_root = output_dir
-        while not created_root.parent.exists():
-            created_root = created_root.parent
-    output_dir.mkdir(parents=True, exist_ok=True)
-    tmp = Path(tempfile.mkdtemp(prefix=f".{module}-", dir=output_dir))
+    tmp = None  # temporary sibling of target that receives the files
+    emptied_target = False  # True once a pre-existing empty target folder was removed
     try:
+        if output_dir.exists() and not output_dir.is_dir():
+            raise GenerateError(f"--output-dir {output_dir} is a file, not a folder")
+        if target.exists() and (not target.is_dir() or any(target.iterdir())):
+            raise GenerateError(f"{target} already exists and is not empty; choose another --output-dir")
+        if not output_dir.exists():
+            created_root = output_dir
+            while not created_root.parent.exists():
+                created_root = created_root.parent
+        output_dir.mkdir(parents=True, exist_ok=True)
+        tmp = Path(tempfile.mkdtemp(prefix=f".{module}-", dir=output_dir))
         for rel, text in files.items():
             _write_file(tmp.joinpath(*rel.split("/")), text)
+        # The temp folder is complete. An empty target folder cannot be replaced on Windows, so
+        # remove it now and put it back if the replace fails.
         if target.exists():
             target.rmdir()  # empty, checked above
+            emptied_target = True
         os.replace(tmp, target)
     except BaseException as exc:
-        shutil.rmtree(tmp, ignore_errors=True)
+        if tmp is not None:
+            shutil.rmtree(tmp, ignore_errors=True)
+        if emptied_target and not target.exists():
+            try:
+                target.mkdir()
+            except OSError:
+                pass
         if created_root is not None:
             shutil.rmtree(created_root, ignore_errors=True)
         if isinstance(exc, OSError):
@@ -142,15 +233,18 @@ def main(argv=None):
     except SystemExit as exc:
         return 2 if exc.code else 0
 
-    colors = [c.strip() for c in args.colors.split(",")] if args.colors else None
+    # An empty --colors is refused (by _check_colors), not read as "use the default".
+    colors = None if args.colors is None else [c.strip() for c in args.colors.split(",")]
     try:
         path = generate_theme(args.module, args.odoo, args.name, Path(args.output_dir), shop=args.shop,
                               colors=colors, heading_font=args.heading_font, body_font=args.body_font)
     except GenerateError as exc:
         print(f"odoo_theme: {exc}", file=sys.stderr)
         return 2
+    # Absolute paths without resolve(): resolve() turns a mapped drive (Z:) into its UNC path.
+    path = os.path.abspath(path)
+    checker = os.path.join(os.path.dirname(os.path.abspath(__file__)), "odoo_check.py")
     print(f"Wrote Odoo {args.odoo}.0 theme module {args.module} to {path}")
-    checker = Path(__file__).resolve().with_name("odoo_check.py")
     print(f"Next: python \"{checker}\" \"{path}\" --odoo {args.odoo}")
     return 0
 
