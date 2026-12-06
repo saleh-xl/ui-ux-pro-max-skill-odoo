@@ -1,0 +1,1036 @@
+#!/usr/bin/env python3
+"""File templates of the Odoo theme generator (odoo_theme.py). Python stdlib only.
+
+render(profile, ctx, shop) returns {relative POSIX path: file text}. Every version-specific line
+of a template links to the Odoo file that proves it (branches 19.0 and 20.0 of odoo/odoo, as read
+on 2026-12-06; see references/odoo-website.md for the full version matrix).
+
+Profiles: "builder" (19.0, 20.0) is rendered here. "legacy" (17.0, 18.0) and the shop extras are
+separate branches of render(), added later.
+"""
+
+from string import Template
+from xml.sax.saxutils import escape, quoteattr
+
+GH = "https://github.com/odoo/odoo/blob"
+THEMING_STYLES = "https://www.odoo.com/documentation/{v}.0/developer/howtos/website_themes/theming.html#styles"
+
+# Odoo's default colour palette ('base-1'), the same on 19.0 and 20.0: html_editor defines it with
+# $o-enterprise-color as colour 1, and web sets that variable to #714B67.
+DEFAULT_COLORS = {
+    19: ("#714B67", "#F0CDA8", "#F6F5F4", "#FFFFFF", "#1B1319"),
+    20: ("#714B67", "#F0CDA8", "#F6F5F4", "#FFFFFF", "#1B1319"),
+}
+
+# Proof links, one set per version. Line anchors as read on 2026-12-06.
+_LINE = {
+    19: {
+        "manifest_frontend": "addons/website/__manifest__.py#L230",
+        "manifest_primary": "addons/website/__manifest__.py#L291",
+        "manifest_tests": "addons/website/__manifest__.py#L301",
+        "manifest_builder": "addons/website/__manifest__.py#L447",
+        "palettes": "addons/website/static/src/scss/primary_variables.scss#L61",
+        "palette_names": "addons/website/static/src/scss/primary_variables.scss#L2043",
+        "values_palettes": "addons/website/static/src/scss/primary_variables.scss#L2212",
+        "font_configs": "addons/website/static/src/scss/primary_variables.scss#L2273",
+        "base_palette": "addons/html_editor/static/src/scss/html_editor.variables.scss#L119",
+        "enterprise_color": "addons/web/static/src/scss/primary_variables.scss#L74",
+        "interaction": "addons/web/static/src/public/interaction.js#L19",
+        "interaction_registry": "addons/website/static/src/interactions/footer_slideout.js#L49",
+        "option_component": "addons/html_builder/static/src/core/utils.js#L1111",
+        "option_plugin": "addons/website/static/src/builder/plugins/options/faq_horizontal_option_plugin.js#L7",
+        "option_reader": "addons/html_builder/static/src/core/builder_options_plugin.js#L148",
+        "option_registry": "addons/website/static/src/builder/website_builder.js#L247",
+        "class_action": "addons/html_builder/static/src/core/core_builder_action_plugin.js#L128",
+        "checkbox_example": "addons/website/static/src/builder/plugins/options/accordion_option.xml#L23",
+        "snippet_structure": "addons/website/views/snippets/snippets.xml#L41",
+        "snippet_xpath": "addons/website/views/snippets/snippets.xml#L522",
+        "snippet_group_intro": "addons/website/views/snippets/snippets.xml#L14",
+        "snippet_compiler": "addons/html_editor/models/ir_qweb_fields.py#L84",
+        "default_image": "addons/website/data/image_library.xml#L382",
+        "layout": "addons/website/views/website_templates.xml#L81",
+        "footer_custom": "addons/website/views/website_templates.xml#L1639",
+        "header_top": "addons/web/views/webclient_templates.xml#L60",
+        "footer_div": "addons/web/views/webclient_templates.xml#L69",
+        "language_selector": "addons/portal/views/portal_templates.xml#L75",
+        "pre_init": "odoo/modules/loading.py#L187",
+        "post_init": "odoo/modules/loading.py#L245",
+        "activate_lang": "odoo/addons/base/models/res_lang.py#L179",
+        "website_langs": "addons/website/models/website.py#L125",
+        "po_paths": "odoo/tools/translate.py#L1840",
+        "source_key": "odoo/tools/translate.py#L1650",
+        "load_terms": "odoo/addons/base/models/ir_module.py#L984",
+        "tour_schema": "addons/web_tour/static/src/js/tour_service.js#L51",
+        "preview_tour": "addons/website/static/src/js/tours/tour_utils.js#L541",
+        "insert_snippet": "addons/website/static/src/js/tours/tour_utils.js#L392",
+        "tour_launcher_example": "addons/website/tests/test_snippets.py#L61",
+        "start_tour": "odoo/tests/common.py#L2590",
+        "tour_skip": "odoo/tests/common.py#L1274",
+    },
+    20: {
+        "manifest_frontend": "addons/website/__manifest__.py#L286",
+        "manifest_primary": "addons/website/__manifest__.py#L373",
+        "manifest_tests": "addons/website/__manifest__.py#L383",
+        "manifest_builder": "addons/website/__manifest__.py#L521",
+        "palettes": "addons/website/static/src/scss/primary_variables.scss#L72",
+        "palette_names": "addons/website/static/src/scss/primary_variables.scss#L2064",
+        "values_palettes": "addons/website/static/src/scss/primary_variables.scss#L2289",
+        "font_configs": "addons/website/static/src/scss/primary_variables.scss#L2350",
+        "base_palette": "addons/html_editor/static/src/scss/html_editor.variables.scss#L119",
+        "enterprise_color": "addons/web/static/src/scss/primary_variables.scss#L105",
+        "interaction": "addons/web/static/src/public/interaction.js#L19",
+        "interaction_registry": "addons/website/static/src/interactions/footer_slideout.js#L49",
+        "options_template": "addons/website/static/src/builder/website_options.xml#L4",
+        "options_hook": "addons/website/static/src/builder/website_options.xml#L101",
+        "option_xml_example": "addons/website/static/src/builder/plugins/options/faq_horizontal_option.xml#L17",
+        "option_parser": "addons/html_builder/static/src/core/builder_options_plugin.js#L682",
+        "option_checks": "addons/html_builder/static/src/core/builder_options_plugin.js#L742",
+        "class_action": "addons/html_builder/static/src/core/core_builder_action_plugin.js#L134",
+        "checkbox_example": "addons/website/static/src/builder/plugins/options/accordion_option.xml#L23",
+        "snippet_structure": "addons/website/views/snippets/snippets.xml#L42",
+        "snippet_xpath": "addons/website/views/snippets/snippets.xml#L663",
+        "snippet_group_intro": "addons/website/views/snippets/snippets.xml#L15",
+        "snippet_compiler": "addons/html_builder/models/ir_qweb.py#L21",
+        "default_image": "addons/website/data/image_library.xml#L382",
+        "layout": "addons/website/views/website_templates.xml#L81",
+        "footer_custom": "addons/website/views/website_templates.xml#L1781",
+        "header_top": "addons/web/views/webclient_templates.xml#L61",
+        "footer_div": "addons/web/views/webclient_templates.xml#L70",
+        "language_selector": "addons/portal/views/portal_templates.xml#L92",
+        "pre_init": "odoo/modules/loading.py#L180",
+        "post_init": "odoo/modules/loading.py#L241",
+        "activate_lang": "odoo/addons/base/models/res_lang.py#L212",
+        "website_langs": "addons/website/models/website.py#L129",
+        "po_paths": "odoo/tools/translate.py#L2445",
+        "source_key": "odoo/tools/translate.py#L2264",
+        "load_terms": "odoo/addons/base/models/ir_module.py#L999",
+        "tour_schema": "addons/web_tour/static/src/tour_plugin.js#L54",
+        "preview_tour": "addons/website/static/src/js/tours/tour_utils.js#L474",
+        "insert_snippet": "addons/website/static/src/js/tours/tour_utils.js#L334",
+        "tour_launcher_example": "addons/website/tests/test_snippets.py#L63",
+        "start_tour": "odoo/tests/common.py#L3004",
+        "tour_skip": "odoo/tests/common.py#L1593",
+    },
+}
+
+
+def link(version, key):
+    return f"{GH}/{version}.0/{_LINE[version][key]}"
+
+
+# Arabic source text of the generated templates and its English translation (i18n/en.po).
+# key: (Arabic, English)
+TEXTS = {
+    "hero_title": ("عنوان يعرّف بموقعك", "A headline that introduces your site"),
+    "hero_lead": ("اكتب هنا جملة أو جملتين عمّا تقدّمه لزوّارك.",
+                  "Write one or two sentences here about what you offer your visitors."),
+    "contact_link": ("تواصل معنا", "Contact us"),
+    "hero_image_alt": ("صورة توضيحية", "Illustration"),
+    "snippet_name": ("قسم افتتاحي", "Intro section"),
+    "footer_about_title": ("من نحن", "About us"),
+    "footer_about_text": ("نص قصير عن الجهة يحرّره فريق الموقع من المحرّر.",
+                          "A short text about the organisation, edited by the site team in the editor."),
+    "footer_contact_title": ("تواصل", "Contact"),
+    "option_label": ("خلفية ملوّنة", "Tinted background"),
+}
+
+
+def ar(key):
+    return TEXTS[key][0]
+
+
+# ------------------------------------------------------------------ entry point
+
+def render(profile, ctx, shop=False):
+    """Return {relative POSIX path: text} for a theme module.
+
+    ctx keys: module, display_name, odoo ("19"), colors (5 hex values joined by ","),
+    heading_font, body_font ("" when unset).
+    """
+    names = _names(ctx)
+    if profile == "builder":
+        files = _render_common(names, PROFILE_ASSETS["builder"](names))
+        files.update(_render_builder(names))
+    elif profile == "legacy":
+        raise NotImplementedError("the legacy profile (Odoo 17.0/18.0) is not available yet")
+    else:
+        raise ValueError(f"unknown profile: {profile!r}")
+    if shop:
+        files.update(_render_shop(profile, names))
+    return files
+
+
+def _render_shop(profile, names):
+    """Shop extras (website_sale): not available yet."""
+    return {}
+
+
+def _names(ctx):
+    module = ctx["module"]
+    parts = [p for p in module.split("_") if p]
+    pascal = "".join(p[0].upper() + p[1:] for p in parts)
+    colors = [c.strip() for c in ctx["colors"].split(",")]
+    if len(colors) != 5:
+        raise ValueError("colors must hold 5 hex values")
+    return {
+        "module": module,
+        "display": ctx["display_name"],
+        "v": int(ctx["odoo"]),
+        "colors": colors,
+        "heading_font": ctx.get("heading_font") or "",
+        "body_font": ctx.get("body_font") or "",
+        "pascal": pascal,
+        "camel": pascal[0].lower() + pascal[1:],
+        "option_tag": "_".join(parts) + "_hero_option",
+        "snippet": f"s_{module}_hero",
+        "prefix": f"o_{module}",
+        "tour": f"{module}_editor",
+    }
+
+
+def _t(text, names, **extra):
+    """string.Template substitution: $name placeholders, $$ for a literal $ (SCSS variables)."""
+    v = names["v"]
+    values = {k: val for k, val in names.items() if isinstance(val, str)}
+    values.update({"odoo": str(v)}, **extra)
+    values.update({f"L_{k}": link(v, k) for k in _LINE[v]})
+    return Template(text).substitute(values)
+
+
+# ------------------------------------------------------------------ manifest
+
+def _builder_assets(n):
+    m = n["module"]
+    return {
+        # site styles and public JavaScript, SCSS in layer order
+        "web.assets_frontend": [
+            f"{m}/static/src/scss/tokens.scss",
+            f"{m}/static/src/scss/typography.scss",
+            f"{m}/static/src/scss/components.scss",
+            f"{m}/static/src/scss/layout.scss",
+            f"{m}/static/src/snippets/**/*.scss",
+            f"{m}/static/src/snippets/**/*.js",
+        ],
+        # palette and fonts, edited from the Theme tab
+        "web._assets_primary_variables": [f"{m}/static/src/scss/primary_variables.scss"],
+        # editor option code (19.0/20.0 builder)
+        "website.website_builder_assets": [f"{m}/static/src/website_builder/**/*"],
+        # tours
+        "web.assets_tests": [f"{m}/static/tests/tours/**/*"],
+    }
+
+
+PROFILE_ASSETS = {"builder": _builder_assets}
+
+
+def _manifest(n, assets):
+    data = ["views/layout.xml", f"views/snippets/{n['snippet']}.xml", "views/snippets/snippets.xml"]
+    lines = [
+        "# Manifest of a website theme module (generated by UI UX Pro Max odoo_theme.py).",
+        f"# Bundles: {link(n['v'], 'manifest_frontend')}",
+        f"#          {link(n['v'], 'manifest_primary')}",
+        f"#          {link(n['v'], 'manifest_builder')}",
+        f"#          {link(n['v'], 'manifest_tests')}",
+        "# Bump 'version' on every change you deploy: Odoo.sh updates a module only when it grows.",
+        "{",
+        f"    'name': {n['display']!r},",
+        "    'summary': 'Website theme built inside Odoo and edited from the website editor',",
+        f"    'version': '{n['v']}.0.1.0.0',",
+        "    'category': 'Website/Website',",
+        "    'license': 'LGPL-3',",
+        "    'depends': ['website'],",
+        "    # views before the templates that call them: layout, each snippet, then snippets.xml",
+        "    'data': [",
+        *[f"        {rel!r}," for rel in data],
+        "    ],",
+        "    'assets': {",
+    ]
+    for bundle, files in assets.items():
+        lines.append(f"        {bundle!r}: [")
+        lines.extend(f"            {f!r}," for f in files)
+        lines.append("        ],")
+    lines += [
+        "    },",
+        "    'pre_init_hook': 'pre_init_hook',",
+        "    'post_init_hook': 'post_init_hook',",
+        "    'installable': True,",
+        "}",
+        "",
+    ]
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ files shared by every profile
+
+INIT_PY = '''\
+from . import hooks
+from .hooks import post_init_hook, pre_init_hook
+'''
+
+HOOKS_PY = '''\
+"""Install hooks of $module. Arabic is the source language of the templates.
+
+The XML templates hold Arabic text. i18n/ar.po maps each text to itself and i18n/en.po holds the
+English. Odoo loads the .po file of every active language after the data files
+($L_load_terms), reading i18n/ar.po for ar_001 and i18n/en.po for en_US
+($L_po_paths), and translates from the text stored in the view
+($L_source_key). So Arabic must be active before the data loads: the
+pre_init_hook activates it, and Odoo then keeps the Arabic text under ar_001 while en.po puts the
+English under en_US. Hooks are called with env: $L_pre_init,
+$L_post_init.
+"""
+
+SOURCE_LANG = "ar_001"
+SITE_LANGS = ("ar_001", "en_US")
+
+
+def pre_init_hook(env):
+    # _activate_and_install_lang also loads the translations of the installed modules:
+    # $L_activate_lang
+    for code in SITE_LANGS:
+        env["res.lang"]._activate_and_install_lang(code)
+
+
+def post_init_hook(env):
+    # Offer both languages on every website: $L_website_langs
+    langs = env["res.lang"].search([("code", "in", SITE_LANGS)])
+    for website in env["website"].search([]):
+        website.language_ids = website.language_ids | langs
+'''
+
+TOKENS_SCSS = '''\
+// Design tokens of $module. They read Odoo's palette (o-color) and Bootstrap variables, so a
+// change in the Theme tab of the website editor reaches every snippet. Brand colours live in
+// primary_variables.scss only. o-color(): $styles_link
+:root {
+    --$module-radius: #{$$border-radius-lg};
+    --$module-tint: #{rgba(o-color('o-color-1'), .08)};
+    --$module-rule: #{rgba(o-color('o-color-5'), .12)};
+}
+'''
+
+TYPOGRAPHY_SCSS = '''\
+// Type of $module. Fonts come from the Theme tab (primary_variables.scss seeds them).
+// Never set letter-spacing on Arabic text: it breaks the joined letters. Scope any tracking to
+// English with :lang(en).
+html[lang^="ar"] {
+    h1, h2, h3, h4 {
+        // Arabic glyphs are taller than Latin ones at the same size.
+        line-height: 1.4;
+    }
+}
+'''
+
+COMPONENTS_SCSS = '''\
+// Shared components of $module. Keep a visible focus style: never remove the outline.
+a:focus-visible,
+.btn:focus-visible {
+    outline: 2px solid o-color('o-color-1');
+    outline-offset: 2px;
+}
+'''
+
+LAYOUT_SCSS = '''\
+// Header and footer of $module (views/layout.xml). Logical properties only, so one stylesheet
+// serves right-to-left and left-to-right pages.
+.${prefix}_header {
+    border-block-end: 1px solid var(--$module-rule);
+}
+
+.${prefix}_footer_lang {
+    padding-block: $$spacer;
+    text-align: start;
+}
+'''
+
+HERO_SCSS = '''\
+// Example snippet $snippet. The editor option only toggles .${prefix}_hero_tinted;
+// its look lives here.
+.$snippet {
+    &.${prefix}_hero_tinted {
+        background-color: var(--$module-tint);
+    }
+
+    // No width/height attributes on the <img>: reserve the space here.
+    .${snippet}_img {
+        inline-size: 100%;
+        aspect-ratio: unquote("4 / 3");
+        object-fit: cover;
+        border-radius: var(--$module-radius);
+    }
+
+    // Reveal on scroll, driven by hero.js. Without the interaction (editor, no JavaScript)
+    // the content stays visible.
+    &.${prefix}_hero_ready .${snippet}_content {
+        transition: opacity .6s ease, transform .6s ease;
+    }
+
+    &.${prefix}_hero_ready:not(.${prefix}_hero_visible) .${snippet}_content {
+        opacity: 0;
+        transform: translateY(1rem);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        &.${prefix}_hero_ready .${snippet}_content {
+            opacity: 1;
+            transform: none;
+            transition: none;
+        }
+    }
+}
+'''
+
+
+def _primary_variables(n):
+    m, v = n["module"], n["v"]
+    palette = f"{m}-1"
+    out = [
+        f"// Palette and fonts of {m}: the only file with brand colours. The theme depends on website,",
+        "// so this file loads after website's own primary_variables.scss and its assignments win.",
+        "// The client changes these values from the Theme tab of the website editor.",
+        f"// Palettes: {link(v, 'palettes')}",
+        f"// Names the Theme tab offers: {link(v, 'palette_names')}",
+        f"// Default values of a new website: {link(v, 'values_palettes')}",
+        "// Without --colors the generator seeds Odoo's own default palette 'base-1':",
+        f"//     {link(v, 'base_palette')}",
+        f"//     colour 1 = $o-enterprise-color: {link(v, 'enterprise_color')}",
+        "",
+        "$o-color-palettes: map-merge($o-color-palettes, (",
+        f"    '{palette}': (",
+        *[f"        'o-color-{i}': {color}," for i, color in enumerate(n["colors"], 1)],
+        "    ),",
+        "));",
+        f"$o-selected-color-palettes-names: append($o-selected-color-palettes-names, '{palette}');",
+        "",
+    ]
+    fonts = [f for f in (n["body_font"], n["heading_font"]) if f]
+    if fonts:
+        out += [f"// Google Fonts, same shape as website's own entries: {link(v, 'font_configs')}",
+                "$o-theme-font-configs: map-merge($o-theme-font-configs, ("]
+        for font in dict.fromkeys(fonts):
+            out += [f"    '{font}': (",
+                    f"        'family': ('{font}', sans-serif),",
+                    f"        'url': '{font.replace(' ', '+')}:300,300i,400,400i,700,700i',",
+                    "    ),"]
+        out += ["));", ""]
+    values = [f"        'color-palettes-name': '{palette}',"]
+    if n["body_font"]:
+        values.append(f"        'font': '{n['body_font']}',")
+    if n["heading_font"]:
+        values.append(f"        'headings-font': '{n['heading_font']}',")
+        values.append(f"        'default-headings-font': '{n['heading_font']}',")
+    out += [
+        "// Keep website's defaults and start a new website on this palette (and fonts).",
+        "$o-website-values-palettes: (",
+        "    map-merge(nth($o-website-values-palettes, 1), (",
+        *values,
+        "    )),",
+        ");",
+        "",
+    ]
+    return "\n".join(out)
+
+
+def _layout_xml(n):
+    d = n["display"]
+    return _t('''\
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Header, footer and language selector of $module. Odoo owns the shell: these views extend it,
+    so the header and footer pickers of the editor keep working.
+    website.layout: $L_layout
+    <header id="top"> and <div id="footer">: $L_header_top
+        $L_footer_div
+    Default footer (website.footer_custom): $L_footer_custom
+    Language selector (portal.language_selector): $L_language_selector
+-->
+<odoo>
+
+<template id="header" inherit_id="website.layout" name=$header_name>
+    <xpath expr="//header[@id='top']" position="attributes">
+        <attribute name="t-attf-class" add="${prefix}_header" separator=" "/>
+    </xpath>
+</template>
+
+<template id="footer" inherit_id="website.footer_custom" name=$footer_name>
+    <xpath expr="//div[@id='footer']" position="replace">
+        <div id="footer" class="oe_structure oe_structure_solo ${prefix}_footer" t-ignore="true" t-if="not no_footer">
+            <section class="s_text_block pt40 pb40" data-snippet="s_text_block" data-name="Text">
+                <div class="container">
+                    <div class="row">
+                        <div class="col-lg-6">
+                            <h5>$footer_about_title</h5>
+                            <p>$footer_about_text</p>
+                        </div>
+                        <div class="col-lg-6">
+                            <h5>$footer_contact_title</h5>
+                            <ul class="list-unstyled">
+                                <li><a href="/contactus">$contact_link</a></li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </div>
+    </xpath>
+</template>
+
+<template id="footer_language_selector" inherit_id="website.layout" name=$lang_name>
+    <xpath expr="//div[@id='footer']" position="after">
+        <div class="container ${prefix}_footer_lang">
+            <t t-call="portal.language_selector">
+                <t t-set="_div_classes" t-value="'dropup'"/>
+            </t>
+        </div>
+    </xpath>
+</template>
+
+</odoo>
+''', n, header_name=quoteattr(f"{d}: header"), footer_name=quoteattr(f"{d}: footer"),
+        lang_name=quoteattr(f"{d}: footer language selector"), **_xml_texts())
+
+
+def _xml_texts():
+    return {key: escape(text[0]) for key, text in TEXTS.items()}
+
+
+def _hero_xml(n):
+    return _t('''\
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Example snippet $snippet: copy this file, its SCSS and its interaction to make more.
+    The text is the Arabic source; i18n/en.po holds the English.
+    No width/height on <img>: hero.scss reserves the space with aspect-ratio.
+    Image record website.s_text_image_default_image: $L_default_image
+-->
+<odoo>
+
+<template id="$snippet" name="$snippet_name">
+    <section class="$snippet pt80 pb80">
+        <div class="container">
+            <div class="row align-items-center">
+                <div class="col-lg-6 ${snippet}_content">
+                    <h1 class="${snippet}_title">$hero_title</h1>
+                    <p class="lead">$hero_lead</p>
+                    <a href="/contactus" class="btn btn-primary">$contact_link</a>
+                </div>
+                <div class="col-lg-6">
+                    <img src="/web/image/website.s_text_image_default_image" class="img img-fluid ${snippet}_img" alt="$hero_image_alt"/>
+                </div>
+            </div>
+        </div>
+    </section>
+</template>
+
+</odoo>
+''', n, **_xml_texts())
+
+
+def _snippets_xml(n):
+    return _t('''\
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Registration of the snippets of $module in the Insert-block panel.
+    Inherit website.snippets and add into snippet_structure: $L_snippet_structure
+        (website's own xpath: $L_snippet_xpath)
+    group must name a snippet-group ("intro": $L_snippet_group_intro)
+    t-snippet compiler: $L_snippet_compiler
+    Load this file after every snippet file it calls (manifest 'data' order).
+-->
+<odoo>
+
+<template id="snippets" inherit_id="website.snippets" name=$snippets_name>
+    <xpath expr="//snippets[@id='snippet_structure']" position="inside">
+        <t t-snippet="$module.$snippet" string="$snippet_name" group="intro"/>
+    </xpath>
+</template>
+
+</odoo>
+''', n, snippets_name=quoteattr(f"{n['display']}: snippets"), **_xml_texts())
+
+
+HERO_JS = '''\
+/**
+ * Interaction of $snippet: reveals the content when the snippet scrolls into view.
+ * The effect lives in hero.scss; this file only sets two classes, and the framework removes them
+ * when the interaction stops (edit mode), so saved pages stay clean.
+ * Interaction class: $L_interaction
+ * Registry: $L_interaction_registry
+ */
+import { Interaction } from "@web/public/interaction";
+import { registry } from "@web/core/registry";
+
+export class ${pascal}Hero extends Interaction {
+    static selector = ".$snippet";
+    dynamicContent = {
+        _root: {
+            "t-att-class": () => ({
+                ${prefix}_hero_ready: true,
+                ${prefix}_hero_visible: this.isVisible,
+            }),
+        },
+    };
+
+    setup() {
+        this.isVisible = false;
+        const observer = new IntersectionObserver((entries) => {
+            if (entries.some((entry) => entry.isIntersecting)) {
+                this.isVisible = true;
+                observer.disconnect();
+                this.updateContent();
+            }
+        });
+        observer.observe(this.el);
+        this.registerCleanup(() => observer.disconnect());
+    }
+}
+
+registry.category("public.interactions").add("$module.hero", ${pascal}Hero);
+'''
+
+
+# ------------------------------------------------------------------ i18n
+
+def _po_occurrences(n):
+    """{msgid: [occurrence, ...]} in a stable order: view terms, then the editor (code) term."""
+    m, s = n["module"], n["snippet"]
+    view = "model_terms:ir.ui.view,arch_db:"
+    terms = [
+        ("hero_title", f"{view}{m}.{s}"),
+        ("hero_lead", f"{view}{m}.{s}"),
+        ("contact_link", f"{view}{m}.{s}"),
+        ("hero_image_alt", f"{view}{m}.{s}"),
+        ("snippet_name", f"{view}{m}.snippets"),
+        ("footer_about_title", f"{view}{m}.footer"),
+        ("footer_about_text", f"{view}{m}.footer"),
+        ("footer_contact_title", f"{view}{m}.footer"),
+        ("contact_link", f"{view}{m}.footer"),
+        ("option_label", f"code:addons/{m}/static/src/website_builder/hero_option.xml:0"),
+    ]
+    out = {}
+    for key, occurrence in terms:
+        out.setdefault(key, []).append(occurrence)
+    return out
+
+
+def _po_quote(text):
+    return '"' + text.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+def _po(n, lang):
+    english = lang == "en"
+    lines = [
+        f"# Translation of the {n['module']} theme. Arabic is the source language:",
+        "# ar.po maps each Arabic text to itself, en.po holds the English. Do not add a .pot file:",
+        "# Odoo merges it into every .po and drops entries it lacks.",
+        "# Change the XML text and both .po files together.",
+        'msgid ""',
+        'msgstr ""',
+        f'"Project-Id-Version: Odoo Server {n["v"]}.0\\n"',
+        '"MIME-Version: 1.0\\n"',
+        '"Content-Type: text/plain; charset=UTF-8\\n"',
+        '"Content-Transfer-Encoding: \\n"',
+        f'"Language: {lang}\\n"',
+        '"Plural-Forms: \\n"',
+        "",
+    ]
+    for key, occurrences in _po_occurrences(n).items():
+        arabic, translation = TEXTS[key]
+        lines.append(f"#. module: {n['module']}")
+        if occurrences[0].startswith("code:"):
+            lines.append("#. odoo-javascript")
+        lines.extend(f"#: {occ}" for occ in occurrences)
+        lines.append(f"msgid {_po_quote(arabic)}")
+        lines.append(f"msgstr {_po_quote(translation if english else arabic)}")
+        lines.append("")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ module tests
+
+TESTS_INIT_PY = '''\
+from . import test_guards
+from . import test_install
+from . import test_tour
+'''
+
+TEST_INSTALL_PY = '''\
+"""Checks that need a database. Run on a test database and port, never on the live service:
+odoo-bin -d <test_db> --http-port <port> -i $module --test-enable --test-tags /$module --stop-after-init
+"""
+from odoo.tests.common import TransactionCase, tagged
+
+ARABIC_TITLE = "$hero_title"
+ENGLISH_TITLE = "$hero_title_en"
+
+
+@tagged("post_install", "-at_install")
+class TestInstall(TransactionCase):
+    def test_languages_are_active_on_every_website(self):
+        codes = {"ar_001", "en_US"}
+        active = set(self.env["res.lang"].search([("code", "in", list(codes))]).mapped("code"))
+        self.assertEqual(active, codes)
+        for website in self.env["website"].search([]):
+            self.assertLessEqual(codes, set(website.language_ids.mapped("code")), website.name)
+
+    def test_snippet_renders_without_a_request(self):
+        # The Insert-block panel renders every snippet outside a website request.
+        html = str(self.env["ir.qweb"]._render("$module.$snippet"))
+        self.assertIn("$snippet", html)
+
+    def test_arabic_source_is_kept(self):
+        # Arabic text stays under ar_001 and en.po fills en_US (see hooks.py).
+        view = self.env.ref("$module.$snippet")
+        self.assertIn(ARABIC_TITLE, view.with_context(lang="ar_001").arch_db)
+        self.assertIn(ENGLISH_TITLE, view.with_context(lang="en_US").arch_db)
+'''
+
+TEST_TOUR_PY = '''\
+"""Launches the editor tour static/tests/tours/$tour.js.
+start_tour: $L_start_tour
+Without the websocket-client package Odoo skips a tour instead of failing it
+($L_tour_skip), so a green run could hide a tour that never ran. This test fails instead.
+"""
+from odoo.tests.common import HttpCase, tagged
+
+try:
+    import websocket  # noqa: F401  (Odoo drives Chrome through it)
+except ImportError:
+    websocket = None
+
+
+@tagged("post_install", "-at_install")
+class TestEditorTour(HttpCase):
+    def test_editor_tour(self):
+        if websocket is None:
+            self.fail("websocket-client is not installed: Odoo would skip the editor tour without failing")
+        # Same launch as website's own tests: $L_tour_launcher_example
+        self.start_tour(self.env["website"].get_client_action_url($launcher_args), '$tour', login="admin")
+'''
+
+TEST_GUARDS_PY = r'''"""Static guards for the UI UX Pro Max Odoo rules a file scan can prove:
+1 no letter-spacing on Arabic text, 2 no width/height on <img> in views, 3 logical CSS only,
+4 keep a visible focus outline, 7 no .pot next to the .po files (Arabic is the source language).
+
+Self-contained on purpose: an installed module cannot import the skill's scripts. Keep these
+checks in step with the rules when they change.
+"""
+import re
+from pathlib import Path
+
+from odoo.tests.common import BaseCase, tagged
+
+MODULE_DIR = Path(__file__).resolve().parents[1]
+SKIPPED_DIRS = {"tests", "node_modules", "lib"}
+
+BLOCK_COMMENT = re.compile(r"/\*.*?\*/", re.S)
+LINE_COMMENT = re.compile(r"(?<![:\w])//[^\n]*")
+XML_COMMENT = re.compile(r"<!--.*?-->", re.S)
+DECLARATION = re.compile(r"(?:^|[{;])\s*([a-z-]+)\s*:\s*([^;{}]*)")
+ZERO = re.compile(r"^([+-]?0*\.?0+(px|em|rem|%)?|normal|inherit|initial|unset)$", re.I)
+ENGLISH_SCOPE = re.compile(r""":lang\(\s*["']?en|\[lang\^?=\s*["']?en""")
+NEGATED = re.compile(r":not\((?:[^()]|\([^()]*\))*\)")
+PHYSICAL = re.compile(r"^(margin-(left|right)|padding-(left|right)|border-(left|right)(-[a-z]+)*|left|right)$")
+IMG_TAG = re.compile(r"<img\b[^>]*>", re.S)
+SIZE_ATTR = re.compile(r"\s(width|height)\s*=")
+
+
+def _blank(match):
+    return re.sub(r"[^\n]", " ", match.group(0))
+
+
+def _line(text, pos):
+    return text.count("\n", 0, pos) + 1
+
+
+def _selectors(text, pos):
+    """Selectors of the blocks that enclose pos, outermost first."""
+    stack, start = [], 0
+    for i, ch in enumerate(text[:pos]):
+        if ch == "{":
+            stack.append(text[start:i].strip())
+            start = i + 1
+        elif ch == "}":
+            if stack:
+                stack.pop()
+            start = i + 1
+        elif ch == ";":
+            start = i + 1
+    return stack
+
+
+def _files(root, suffixes):
+    for path in sorted(root.rglob("*")):
+        rel = path.relative_to(root)
+        if path.is_file() and path.suffix in suffixes and not SKIPPED_DIRS & set(rel.parts[:-1]):
+            yield rel.as_posix(), path.read_text(encoding="utf-8")
+
+
+def find_violations(root=MODULE_DIR):
+    """Return [(rule, "path:line: message")] for the module at root."""
+    root = Path(root)
+    found = []
+    for rel, text in _files(root, {".scss", ".css"}):
+        text = BLOCK_COMMENT.sub(_blank, text)
+        if rel.endswith(".scss"):
+            text = LINE_COMMENT.sub(_blank, text)
+        for m in DECLARATION.finditer(text):
+            prop, value = m.group(1).lower(), m.group(2).strip().lower()
+            where = f"{rel}:{_line(text, m.start(1))}"
+            if prop == "letter-spacing" and not ZERO.match(value):
+                if not any(ENGLISH_SCOPE.search(NEGATED.sub("", s)) for s in _selectors(text, m.start())):
+                    found.append((1, f"{where}: letter-spacing outside an English scope (:lang(en))"))
+            if PHYSICAL.match(prop) or (prop in ("float", "text-align") and value in ("left", "right")):
+                found.append((3, f"{where}: physical CSS ({prop}); use a logical property"))
+            if prop == "outline" and re.fullmatch(r"none|0(px)?(\s+none)?", value):
+                found.append((4, f"{where}: outline removed; keep a visible focus style"))
+    for rel, text in _files(root, {".xml"}):
+        if not rel.startswith("views/"):
+            continue
+        text = XML_COMMENT.sub(_blank, text)
+        for m in IMG_TAG.finditer(text):
+            if SIZE_ATTR.search(m.group(0)):
+                found.append((2, f"{rel}:{_line(text, m.start())}: <img> with width/height; size it in CSS"))
+    i18n = root / "i18n"
+    for pot in sorted(i18n.glob("*.pot")) if i18n.is_dir() else []:
+        found.append((7, f"i18n/{pot.name}:1: .pot file; ship ar.po and en.po only"))
+    return found
+
+
+@tagged("post_install", "-at_install")
+class TestGuards(BaseCase):
+    def test_module_follows_the_rules(self):
+        violations = find_violations()
+        self.assertFalse(violations, "\n".join(message for _, message in violations))
+'''
+
+README_MD = '''\
+# $display
+
+Odoo $odoo.0 website theme module `$module`, generated by UI UX Pro Max (`odoo_theme.py`).
+The site is built inside Odoo: the client's team edits text, images, blocks, colours and fonts
+from the website editor.
+
+## What is inside
+
+- `views/layout.xml`: header class, footer content and a footer language selector. They extend
+  Odoo's layout, so the editor's header and footer pickers keep working.
+- `views/snippets/$snippet.xml`: one complete example block. Copy it (template, SCSS,
+  interaction, option, `.po` entries) to make more, and register each in `views/snippets/snippets.xml`.
+- `static/src/scss/primary_variables.scss`: the palette and fonts, plugged into Odoo's Theme tab.
+  It is the only file with brand colours; every other style reads Odoo's variables.
+- `static/src/scss/`: tokens, typography, components, layout, loaded in that order, then the
+  snippet styles.
+- `static/src/website_builder/`: the editor option of the example block. It toggles one class;
+  the effect lives in `hero.scss`.$option_note
+- `i18n/`: Arabic is the source language. `ar.po` maps each Arabic text to itself, `en.po` holds
+  the English. Do not add a `.pot` file. `hooks.py` activates Arabic before the data loads.
+- `tests/`: install checks, static rule guards and the editor tour launcher.
+- `tools/audit.md`: decision log.
+
+## Rules
+
+- An editor option writes only a class or a `data-*` attribute; the effect lives in SCSS or the
+  interaction.
+- No `width`/`height` attributes on snippet `<img>`; no `letter-spacing` on Arabic text; logical
+  CSS properties only (`margin-inline-start`, `text-align: start`).
+- Change the XML text and both `.po` files in the same commit.
+
+## Develop and test
+
+Use a separate database and HTTP port, never the live service:
+
+```
+odoo-bin -d <test_db> --http-port <port> -i $module --test-enable --test-tags /$module --stop-after-init
+```
+
+The editor tour needs Chrome and the `websocket-client` package. Restart Odoo after adding an
+asset file or changing Python, and bump `version` in `__manifest__.py` for every deploy.
+'''
+
+AUDIT_MD = '''\
+# Decision log
+
+One entry per fix: the report, the cause, the decision, how it was checked.
+'''
+
+
+def _render_common(n, assets):
+    """Files that every profile writes the same way (version-specific links aside)."""
+    m, s = n["module"], n["snippet"]
+    styles_link = THEMING_STYLES.format(v=n["v"])
+    return {
+        "__init__.py": INIT_PY,
+        "__manifest__.py": _manifest(n, assets),
+        "hooks.py": _t(HOOKS_PY, n),
+        "views/layout.xml": _layout_xml(n),
+        f"views/snippets/{s}.xml": _hero_xml(n),
+        "views/snippets/snippets.xml": _snippets_xml(n),
+        "static/src/scss/primary_variables.scss": _primary_variables(n),
+        "static/src/scss/tokens.scss": _t(TOKENS_SCSS, n, styles_link=styles_link),
+        "static/src/scss/typography.scss": _t(TYPOGRAPHY_SCSS, n),
+        "static/src/scss/components.scss": _t(COMPONENTS_SCSS, n),
+        "static/src/scss/layout.scss": _t(LAYOUT_SCSS, n),
+        f"static/src/snippets/{s}/hero.scss": _t(HERO_SCSS, n),
+        "i18n/ar.po": _po(n, "ar"),
+        "i18n/en.po": _po(n, "en"),
+        "tests/__init__.py": TESTS_INIT_PY,
+        "tests/test_install.py": _t(TEST_INSTALL_PY, n, hero_title=ar("hero_title"),
+                                    hero_title_en=TEXTS["hero_title"][1]),
+        "tests/test_guards.py": TEST_GUARDS_PY,
+        "tools/audit.md": AUDIT_MD,
+    }
+
+
+# ------------------------------------------------------------------ builder profile (19.0, 20.0)
+
+OPTION_TEMPLATE_XML = '''\
+<t t-name="$module.HeroOption">
+    <BuilderRow label.translate="$option_label">
+        <BuilderCheckbox classAction="'${prefix}_hero_tinted'"/>
+    </BuilderRow>
+</t>
+'''
+
+OPTION_19_XML = '''\
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    Editor option of $snippet (Odoo 19.0): an OWL template, listed by the plugin class in
+    hero_option.js. It writes one class; hero.scss holds the effect.
+    classAction: $L_class_action
+    BuilderCheckbox with classAction: $L_checkbox_example
+-->
+<templates xml:space="preserve">
+
+$option_template
+</templates>
+'''
+
+OPTION_19_JS = '''\
+/**
+ * Editor option of $snippet (Odoo 19.0). On 19.0 an option is a BaseOptionComponent class
+ * listed in the builder_options resource of a Plugin added to the "website-plugins" registry.
+ * Do not copy this file into a 20.0 module: 20.0 declares options in XML.
+ * BaseOptionComponent: $L_option_component
+ * Example plugin: $L_option_plugin
+ * Read by the builder: $L_option_reader
+ * Plugin registry: $L_option_registry
+ */
+import { BaseOptionComponent } from "@html_builder/core/utils";
+import { Plugin } from "@html_editor/plugin";
+import { registry } from "@web/core/registry";
+
+export class ${pascal}HeroOption extends BaseOptionComponent {
+    static template = "$module.HeroOption";
+    static selector = ".$snippet";
+}
+
+class ${pascal}HeroOptionPlugin extends Plugin {
+    static id = "${camel}HeroOption";
+    resources = {
+        builder_options: [${pascal}HeroOption],
+    };
+}
+
+registry.category("website-plugins").add(${pascal}HeroOptionPlugin.id, ${pascal}HeroOptionPlugin);
+'''
+
+OPTION_20_XML = '''\
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    Editor option of $snippet (Odoo 20.0). On 20.0 an option is an element inside the
+    website.BuilderOptions template; with no JS class registered for the element, the template
+    and selector attributes are required. It writes one class; hero.scss holds the effect.
+    website.BuilderOptions: $L_options_template
+    snippet_specific_options hook: $L_options_hook
+    Example: $L_option_xml_example
+    Parser and checks: $L_option_parser
+        $L_option_checks
+    classAction: $L_class_action
+-->
+<templates xml:space="preserve">
+
+$option_template
+<t t-inherit="website.BuilderOptions" t-inherit-mode="extension">
+    <xpath expr="//t[@id='snippet_specific_options']" position="after">
+        <$option_tag template="$module.HeroOption" selector=".$snippet"/>
+    </xpath>
+</t>
+
+</templates>
+'''
+
+TOUR_JS = '''\
+/**
+ * Editor tour of $module: insert the example block, toggle its option, save.
+ * Launched by tests/test_tour.py.
+ * Tour registry schema: $L_tour_schema
+ * registerWebsitePreviewTour: $L_preview_tour
+ * insertSnippet: $L_insert_snippet
+ */
+import {
+    clickOnSave,
+    clickOnSnippet,
+    insertSnippet,
+    registerWebsitePreviewTour,
+} from "@website/js/tours/tour_utils";
+
+const snippet = { id: "$snippet", name: "$snippet_name", groupName: "Intro" };
+
+registerWebsitePreviewTour(
+    "$tour",
+    $tour_options,
+    () => [
+        ...insertSnippet(snippet),
+        ...clickOnSnippet(snippet),
+        {
+            content: "Toggle the option of the block",
+            trigger: "[data-class-action='${prefix}_hero_tinted'] input",
+            run: "click",
+        },
+        {
+            content: "The option wrote its class on the block",
+            trigger: ":iframe .$snippet.${prefix}_hero_tinted",
+        },
+        ...clickOnSave(),
+        {
+            content: "The class is saved with the page",
+            trigger: ":iframe .$snippet.${prefix}_hero_tinted",
+        },
+    ]
+);
+'''
+
+BUILDER_OPTION_NOTE = {
+    19: " On 19.0 the option is a plugin class (`hero_option.js`) plus its template; do not copy it\n"
+        "  into a 20.0 module.",
+    20: " On 20.0 the option is declared in XML inside `website.BuilderOptions`; do not copy it into\n"
+        "  a 19.0 module.",
+}
+
+# Tour URL and launcher, as website's own tests do it on each version.
+BUILDER_TOUR = {
+    19: {"tour_options": '{ url: "/", edition: true }', "launcher_args": '"/"'},
+    20: {"tour_options": "{ edition: true }", "launcher_args": '"/", True'},
+}
+
+
+def _render_builder(n):
+    v, s = n["v"], n["snippet"]
+    texts = _xml_texts()
+    option_template = _t(OPTION_TEMPLATE_XML, n, **texts)
+    files = {
+        f"static/src/snippets/{s}/hero.js": _t(HERO_JS, n),
+        f"static/tests/tours/{n['tour']}.js": _t(TOUR_JS, n, snippet_name=ar("snippet_name"),
+                                                 tour_options=BUILDER_TOUR[v]["tour_options"]),
+        "tests/test_tour.py": _t(TEST_TOUR_PY, n, launcher_args=BUILDER_TOUR[v]["launcher_args"]),
+        "README.md": _t(README_MD, n, option_note=BUILDER_OPTION_NOTE[v]),
+    }
+    if v == 19:
+        files["static/src/website_builder/hero_option.xml"] = _t(OPTION_19_XML, n,
+                                                                  option_template=option_template)
+        files["static/src/website_builder/hero_option.js"] = _t(OPTION_19_JS, n)
+    else:
+        files["static/src/website_builder/hero_option.xml"] = _t(OPTION_20_XML, n,
+                                                                  option_template=option_template)
+    return files
