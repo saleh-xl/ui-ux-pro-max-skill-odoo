@@ -141,7 +141,7 @@ STACK_OFFICIAL_HOSTS = {
     "threejs": {"threejs.org", "github.com", "www.npmjs.com", "www.w3.org"},
     "laravel": {"laravel.com"},
     "pyside6-qss": {"doc.qt.io", "qfluentwidgets.com"},
-    "odoo": {"www.odoo.com", "github.com"},
+    "odoo": {"www.odoo.com", "github.com", "www.w3.org", "developer.mozilla.org"},
 }
 REQUIRED_UX_GUIDANCE = {
     "Focus Not Obscured (Minimum)": "Web",

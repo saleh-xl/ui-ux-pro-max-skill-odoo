@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "status": "provisional-baseline-regression-gate",
   "baselineRevision": "97eb2a2",
-  "runtimeFingerprint": "990924ab600ab26712f8f4a5df0e1e68df930f0eb39c9d22616749178edcbe41",
+  "runtimeFingerprint": "ae8cf08f2e810ce99b74b0740a62baad65e2e5cf7e674d0b323a30cf698785de",
   "oracleFingerprint": "7e8549d616ff39b5fb491f3f5d21a45a2b767bfb30cabb2689d979a51776228b",
   "approvingMaintainer": "repository maintainer approved Phase 1 testing checkpoint; second judgment review remains required before final-target promotion",
   "units": "All metrics are ratios in [0,1]. Precision treats missing ranks as non-relevant. Negative abstention is measured across the hard-negative by domain/stack cross-product.",

@@ -2,6 +2,7 @@
 """Registration and data contract for the odoo stack."""
 
 import csv
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -31,7 +32,7 @@ class TestOdooStack(unittest.TestCase):
         self.assertEqual(STACK_CURRENT_VERSIONS["odoo"], (20,))
         self.assertEqual(STACK_CURRENT_APPLICABILITY["odoo"], "odoo")
         self.assertEqual(_STACK_QUERY_NAMES["odoo"], r"odoo")
-        self.assertEqual(STACK_OFFICIAL_HOSTS["odoo"], {"www.odoo.com", "github.com"})
+        self.assertEqual(STACK_OFFICIAL_HOSTS["odoo"], {"www.odoo.com", "github.com", "www.w3.org", "developer.mozilla.org"})
 
     def test_odoo_search_returns_rows(self):
         result = search_stack("snippet image width height editor", "odoo")
@@ -62,16 +63,14 @@ class TestOdooStack(unittest.TestCase):
         self.assertEqual(problems, [])
 
     def test_odoo_high_rows_have_official_links(self):
-        import re
         for row in _rows():
             if row["Severity"] not in {"Critical", "High"}:
                 continue
             parsed = urlsplit(row["Docs URL"])
             self.assertEqual(parsed.scheme, "https")
-            self.assertIn(parsed.hostname, {"www.odoo.com", "github.com"})
+            self.assertIn(parsed.hostname, {"www.odoo.com", "github.com", "www.w3.org", "developer.mozilla.org"})
             if parsed.hostname == "github.com":
                 self.assertRegex(parsed.path, GITHUB_PATH_RE)
-                self.assertTrue(re.match(GITHUB_PATH_RE, parsed.path))
 
 
 if __name__ == "__main__":

@@ -3359,14 +3359,14 @@
       "diagnostics": {
         "abstained": false,
         "calibration_version": "2026-08-12-v1",
-        "margin": 6.988604939958349,
+        "margin": 6.915308847003889,
         "normalized_query": "snippet image width height editor",
         "query_rewrites": [],
         "reason": "matched",
         "runner_up_score": 0.0,
         "search_query": "snippet image width height editor",
         "token_coverage": 1.0,
-        "top_score": 6.988604939958349
+        "top_score": 6.915308847003889
       },
       "expectedRoute": null,
       "grades": [
@@ -3382,43 +3382,60 @@
       }
     },
     {
-      "actual": [],
+      "actual": [
+        {
+          "Category": "RTL & Arabic",
+          "Guideline": "No letter-spacing on Arabic text"
+        },
+        {
+          "Category": "RTL & Arabic",
+          "Guideline": "Use logical CSS properties not physical ones"
+        },
+        {
+          "Category": "Editor Options",
+          "Guideline": "No width or height attributes on snippet img"
+        }
+      ],
       "diagnostics": {
-        "abstained": true,
+        "abstained": false,
         "calibration_version": "2026-08-12-v1",
-        "margin": 0.051320422174060853,
+        "margin": 2.5649994629158366,
         "normalized_query": "Arabic headings look broken with tracking in an Odoo theme",
         "query_rewrites": [],
-        "reason": "low-confidence",
-        "runner_up_score": 1.8809572068695264,
+        "reason": "matched",
+        "runner_up_score": 1.443612206332886,
         "search_query": "Arabic headings look broken with tracking in an Odoo theme",
-        "token_coverage": 0.5,
-        "top_score": 1.9322776290435872
+        "token_coverage": 0.75,
+        "top_score": 4.008611669248722
       },
       "expectedRoute": null,
-      "grades": [],
+      "grades": [
+        2,
+        0,
+        0
+      ],
       "id": "stack-odoo-arabic-letter-spacing-paraphrase",
       "route": "stack",
       "scores": {
-        "mrr3": 0.0,
-        "ndcg3": 0.0,
-        "p1": 0.0,
-        "p3": 0.0
+        "mrr3": 1.0,
+        "ndcg3": 1.0,
+        "p1": 1.0,
+        "p3": 0.3333333333333333
       }
     }
   ],
   "metrics": {
     "designSystemCoherence": 1.0,
-    "mrrAt3": 0.8666666666666666,
-    "ndcgAt3": 0.8567353601311709,
+    "mrrAt3": 0.8791666666666667,
+    "ndcgAt3": 0.8692353601311709,
     "negativeAbstention": 0.9814814814814815,
-    "precisionAt1": 0.8125,
-    "precisionAt3": 0.3875,
+    "precisionAt1": 0.825,
+    "precisionAt3": 0.39166666666666666,
     "routingAccuracy": 1.0,
     "typoRecoveryAt3": 1.0
   },
   "oracleFingerprint": "7e8549d616ff39b5fb491f3f5d21a45a2b767bfb30cabb2689d979a51776228b",
-  "runtimeFingerprint": "990924ab600ab26712f8f4a5df0e1e68df930f0eb39c9d22616749178edcbe41",
+  "runtimeFingerprint": "ae8cf08f2e810ce99b74b0740a62baad65e2e5cf7e674d0b323a30cf698785de",
   "samples": {
     "cases": 94,
     "designSystem": 8,
@@ -3488,11 +3505,11 @@
     "held_out": {
       "metrics": {
         "designSystemCoherence": 1.0,
-        "mrrAt3": 0.7948717948717948,
-        "ndcgAt3": 0.7878720880332134,
+        "mrrAt3": 0.8205128205128205,
+        "ndcgAt3": 0.8135131136742391,
         "negativeAbstention": 0.9629629629629629,
-        "precisionAt1": 0.717948717948718,
-        "precisionAt3": 0.3675213675213675,
+        "precisionAt1": 0.7435897435897436,
+        "precisionAt3": 0.37606837606837606,
         "routingAccuracy": 1.0,
         "typoRecoveryAt3": 1.0
       },
