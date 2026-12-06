@@ -2304,6 +2304,48 @@
         "paraphrase"
       ],
       "notes": "Describes the symptom rather than repeating the rule title."
+    },
+    {
+      "id": "stack-odoo-interaction-api",
+      "split": "calibration",
+      "mode": "stack",
+      "query": "publicWidget or Interaction for snippet JavaScript",
+      "stack": "odoo",
+      "judgments": [
+        {
+          "identity": {
+            "Category": "Interactions",
+            "Guideline": "Use the public JavaScript API of the version: publicWidget or Interaction"
+          },
+          "grade": 2
+        }
+      ],
+      "tags": [
+        "stack-positive",
+        "exact-intent"
+      ],
+      "notes": "Picks the public JavaScript API that matches the Odoo version."
+    },
+    {
+      "id": "stack-odoo-pot-drops-translations-paraphrase",
+      "split": "held_out",
+      "mode": "stack",
+      "query": "translations vanish after updating the module even though they are in the po file",
+      "stack": "odoo",
+      "judgments": [
+        {
+          "identity": {
+            "Category": "RTL & Arabic",
+            "Guideline": "Do not ship a .pot file when Arabic is the source language"
+          },
+          "grade": 2
+        }
+      ],
+      "tags": [
+        "stack-positive",
+        "paraphrase"
+      ],
+      "notes": "Describes the symptom of a stale .pot rather than naming the file."
     }
   ]
 }

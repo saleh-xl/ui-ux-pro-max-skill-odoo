@@ -18,8 +18,9 @@ Example names in this file are made up: the module is `theme_example`, the snipp
 Build the site as one Odoo module that the client's team then edits in the website editor.
 Do not build a static site and convert its pages into Odoo views.
 
-- **The client edits the site, not the developer.** Text, images, snippet order and colours
-  change in the editor. A page generated from a static site is either locked (`o_not_editable`)
+- **The client edits the site, not the developer.** Odoo's own guide packages a theme as a module
+  ("Theme module" in the theming guide: [17.0](https://www.odoo.com/documentation/17.0/developer/howtos/website_themes/theming.html#theme-module), [18.0](https://www.odoo.com/documentation/18.0/developer/howtos/website_themes/theming.html#theme-module), [19.0](https://www.odoo.com/documentation/19.0/developer/howtos/website_themes/theming.html#theme-module), [20.0](https://www.odoo.com/documentation/20.0/developer/howtos/website_themes/theming.html#theme-module)).
+  Text, images, snippet order and colours change in the editor. A page generated from a static site is either locked (`o_not_editable`)
   or drifts away from its source the first time someone edits it.
 - **Odoo owns the shell.** Header, footer, language selector, menus, forms, shop and SEO already
   exist. A theme extends them, so Odoo upgrades and apps (`website_sale`, `website_blog`,
@@ -92,6 +93,11 @@ prove the claim.
 | Static file cache | Module static files are served with a one-week `max-age` (`STATIC_CACHE`): [constant](https://github.com/odoo/odoo/blob/17.0/odoo/http.py#L294) | Same: [constant](https://github.com/odoo/odoo/blob/18.0/odoo/http.py#L296) | Same: [constant](https://github.com/odoo/odoo/blob/19.0/odoo/http.py#L333) | Same, moved to the `odoo/http/` package: [constant](https://github.com/odoo/odoo/blob/20.0/odoo/http/stream.py#L24) |
 | Manifests are cached per process | The parsed manifest (including `assets`) is cached until the server restarts: [cache](https://github.com/odoo/odoo/blob/17.0/odoo/modules/module.py#L400) | Same: [cache](https://github.com/odoo/odoo/blob/18.0/odoo/modules/module.py#L365) | Same: [cache](https://github.com/odoo/odoo/blob/19.0/odoo/modules/module.py#L278) | Same: [cache](https://github.com/odoo/odoo/blob/20.0/odoo/modules/module.py#L329) |
 | Manifest `version` | A version that does not start with the series gets the series prefixed (`1.0.0` becomes `17.0.1.0.0`); write the full `17.0.x.y.z` form: [adapt_version](https://github.com/odoo/odoo/blob/17.0/odoo/modules/module.py#L476) | Same: [adapt_version](https://github.com/odoo/odoo/blob/18.0/odoo/modules/module.py#L454) | Same rule, 2 to 5 numeric parts: [adapt_version](https://github.com/odoo/odoo/blob/19.0/odoo/modules/module.py#L550) | Same as 19.0: [adapt_version](https://github.com/odoo/odoo/blob/20.0/odoo/modules/module.py#L579) |
+| Data file order | `data` files load in manifest order; a `ref` or `inherit_id` to an XML id that is not loaded yet raises `External ID not found in the system`: [loop](https://github.com/odoo/odoo/blob/17.0/odoo/modules/loading.py#L68), [convert](https://github.com/odoo/odoo/blob/17.0/odoo/modules/loading.py#L73), [error](https://github.com/odoo/odoo/blob/17.0/odoo/addons/base/models/ir_model.py#L2214) | Same: [loop](https://github.com/odoo/odoo/blob/18.0/odoo/modules/loading.py#L69), [convert](https://github.com/odoo/odoo/blob/18.0/odoo/modules/loading.py#L74), [error](https://github.com/odoo/odoo/blob/18.0/odoo/addons/base/models/ir_model.py#L2298) | Same: [loop](https://github.com/odoo/odoo/blob/19.0/odoo/modules/loading.py#L55), [convert](https://github.com/odoo/odoo/blob/19.0/odoo/modules/loading.py#L61), [error](https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_model.py#L2306) | Same: [loop](https://github.com/odoo/odoo/blob/20.0/odoo/modules/loading.py#L51), [convert](https://github.com/odoo/odoo/blob/20.0/odoo/modules/loading.py#L57), [error](https://github.com/odoo/odoo/blob/20.0/odoo/addons/base/models/ir_model.py#L2368) |
+| Install hooks | Manifest keys `pre_init_hook`, `post_init_hook`, `uninstall_hook` name functions of the module package; each is called with `env`: [pre](https://github.com/odoo/odoo/blob/17.0/odoo/modules/loading.py#L194), [post](https://github.com/odoo/odoo/blob/17.0/odoo/modules/loading.py#L247), [uninstall](https://github.com/odoo/odoo/blob/17.0/odoo/modules/loading.py#L565) | Same: [pre](https://github.com/odoo/odoo/blob/18.0/odoo/modules/loading.py#L195), [post](https://github.com/odoo/odoo/blob/18.0/odoo/modules/loading.py#L248), [uninstall](https://github.com/odoo/odoo/blob/18.0/odoo/modules/loading.py#L581) | Same: [pre](https://github.com/odoo/odoo/blob/19.0/odoo/modules/loading.py#L187), [post](https://github.com/odoo/odoo/blob/19.0/odoo/modules/loading.py#L245), [uninstall](https://github.com/odoo/odoo/blob/19.0/odoo/modules/loading.py#L556) | Same: [pre](https://github.com/odoo/odoo/blob/20.0/odoo/modules/loading.py#L180), [post](https://github.com/odoo/odoo/blob/20.0/odoo/modules/loading.py#L241), [uninstall](https://github.com/odoo/odoo/blob/20.0/odoo/modules/loading.py#L549) |
+| Inheritance xpath | An `<xpath>` in an inheriting view acts on the first node it matches; no match fails with `Element ... cannot be located in parent view`: [first match](https://github.com/odoo/odoo/blob/17.0/odoo/tools/template_inheritance.py#L82), [no match](https://github.com/odoo/odoo/blob/17.0/odoo/tools/template_inheritance.py#L134) | Same: [first match](https://github.com/odoo/odoo/blob/18.0/odoo/tools/template_inheritance.py#L93), [no match](https://github.com/odoo/odoo/blob/18.0/odoo/tools/template_inheritance.py#L145) | Same: [first match](https://github.com/odoo/odoo/blob/19.0/odoo/tools/template_inheritance.py#L93), [no match](https://github.com/odoo/odoo/blob/19.0/odoo/tools/template_inheritance.py#L146) | Same: [first match](https://github.com/odoo/odoo/blob/20.0/odoo/tools/template_inheritance.py#L93), [no match](https://github.com/odoo/odoo/blob/20.0/odoo/tools/template_inheritance.py#L146) |
+| Website form route | `POST /website/form/<model_name>` writes only to models with `website_form_access`; `website_crm` sets it on `crm.lead`: [route](https://github.com/odoo/odoo/blob/17.0/addons/website/controllers/form.py#L28), [access](https://github.com/odoo/odoo/blob/17.0/addons/website/controllers/form.py#L57), [crm.lead](https://github.com/odoo/odoo/blob/17.0/addons/website_crm/data/ir_model_data.xml#L7) | Same: [route](https://github.com/odoo/odoo/blob/18.0/addons/website/controllers/form.py#L31), [access](https://github.com/odoo/odoo/blob/18.0/addons/website/controllers/form.py#L66), [crm.lead](https://github.com/odoo/odoo/blob/18.0/addons/website_crm/data/ir_model_data.xml#L7) | Same: [route](https://github.com/odoo/odoo/blob/19.0/addons/website/controllers/form.py#L31), [access](https://github.com/odoo/odoo/blob/19.0/addons/website/controllers/form.py#L63), [crm.lead](https://github.com/odoo/odoo/blob/19.0/addons/website_crm/data/ir_model_data.xml#L7) | Same: [route](https://github.com/odoo/odoo/blob/20.0/addons/website/controllers/form.py#L30), [access](https://github.com/odoo/odoo/blob/20.0/addons/website/controllers/form.py#L55), [crm.lead](https://github.com/odoo/odoo/blob/20.0/addons/website_crm/data/ir_model_data.xml#L7) |
+| reCAPTCHA on the form route | The route calls `_verify_request_recaptcha_token('website_form')`; with `google_recaptcha` installed the token is read from the `recaptcha_token_response` parameter, and nothing is checked while no secret key is set: [route check](https://github.com/odoo/odoo/blob/17.0/addons/website/controllers/form.py#L44), [token](https://github.com/odoo/odoo/blob/17.0/addons/google_recaptcha/models/ir_http.py#L40), [no key](https://github.com/odoo/odoo/blob/17.0/addons/google_recaptcha/models/ir_http.py#L73) | Same: [route check](https://github.com/odoo/odoo/blob/18.0/addons/website/controllers/form.py#L47), [token](https://github.com/odoo/odoo/blob/18.0/addons/google_recaptcha/models/ir_http.py#L40), [no key](https://github.com/odoo/odoo/blob/18.0/addons/google_recaptcha/models/ir_http.py#L73) | Declared on the route as `captcha='website_form'` and checked for every unsafe method: [route](https://github.com/odoo/odoo/blob/19.0/addons/website/controllers/form.py#L31), [check](https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_http.py#L350), [token](https://github.com/odoo/odoo/blob/19.0/addons/google_recaptcha/models/ir_http.py#L48), [no key](https://github.com/odoo/odoo/blob/19.0/addons/google_recaptcha/models/ir_http.py#L81) | Same as 19.0: [route](https://github.com/odoo/odoo/blob/20.0/addons/website/controllers/form.py#L30), [check](https://github.com/odoo/odoo/blob/20.0/odoo/addons/base/models/ir_http.py#L480), [token](https://github.com/odoo/odoo/blob/20.0/addons/google_recaptcha/models/ir_http.py#L47), [no key](https://github.com/odoo/odoo/blob/20.0/addons/google_recaptcha/models/ir_http.py#L80) |
 
 ### Reading the matrix
 
@@ -121,8 +127,9 @@ assignments replace website's defaults. In that file:
 4. Set `$o-website-values-palettes` to one map with `'color-palettes-name'`, `'font'` and
    `'headings-font'`, so a new website starts with the theme's choices.
 
-Theme SCSS then reads Odoo's CSS variables and Bootstrap variables instead of hard-coded
-colours, so a change in the Theme tab reaches every snippet. Seed the five colours and the two
+Theme SCSS then reads Odoo's variables (for example `o-color('o-color-3')`, as in "Styles" of the
+theming guide: [17.0](https://www.odoo.com/documentation/17.0/developer/howtos/website_themes/theming.html#styles), [18.0](https://www.odoo.com/documentation/18.0/developer/howtos/website_themes/theming.html#styles), [19.0](https://www.odoo.com/documentation/19.0/developer/howtos/website_themes/theming.html#styles), [20.0](https://www.odoo.com/documentation/20.0/developer/howtos/website_themes/theming.html#styles)) and Bootstrap
+variables instead of hard-coded colours, so a change in the Theme tab reaches every snippet. Seed the five colours and the two
 fonts from the design system this skill generates (`--design-system`).
 
 ## Translations
@@ -144,7 +151,8 @@ fonts from the design system this skill generates (`--design-system`).
 
 - **Use a separate database and port.** Never develop or run tests on the client's live database
   or on the service's port (8069 by default). Run `odoo-bin` with its own `-d <dev_db>` and
-  `--http-port`, and `--test-enable --test-tags /theme_example --stop-after-init` for tests.
+  `--http-port`, and `--test-enable --test-tags /theme_example --stop-after-init` for tests
+  (command-line reference: [17.0](https://www.odoo.com/documentation/17.0/developer/reference/cli.html#cmdoption-odoo-bin-test-tags), [18.0](https://www.odoo.com/documentation/18.0/developer/reference/cli.html#cmdoption-odoo-bin-test-tags), [19.0](https://www.odoo.com/documentation/19.0/developer/reference/cli.html#cmdoption-odoo-bin-test-tags), [20.0](https://www.odoo.com/documentation/20.0/developer/reference/cli.html#cmdoption-odoo-bin-test-tags)).
 - **Restart after a new asset file or any Python change.** The manifest (and its `assets` list)
   is cached per process, and Python code is imported once. A template that calls a Python method
   the running server has not loaded yet breaks the page with an error, so restart before you
@@ -171,27 +179,34 @@ fonts from the design system this skill generates (`--design-system`).
 
 ## Rules learned the hard way
 
-These come from earlier Odoo 19.0 projects. Re-check them on other versions.
+These come from earlier Odoo 19.0 projects. Where the source matters, the rule says it: a browser
+fact (MDN), a matrix row above, or "observed on Odoo 19.0 projects, not traced to Odoo source".
+Re-check the observed ones on other versions.
 
 - **Options write a class or a `data-*` attribute only.** The effect lives in SCSS or the
   interaction. Guard the contract with a test that reads both sides.
-- **No `width`/`height` attributes on snippet `<img>`.** The editor turns them into inline styles
-  on save; reserve space with CSS `aspect-ratio` instead.
-- **No `letter-spacing` on Arabic text.** It breaks the joined letters. Scope it to English
-  (`:lang(en)` or `[lang^="en"]`).
+- **No `width`/`height` attributes on snippet `<img>`.** Observed on Odoo 19.0 projects, not traced
+  to Odoo source: the editor turned them into inline styles on save. Reserve space with CSS
+  `aspect-ratio` instead.
+- **No `letter-spacing` on Arabic text.** A browser fact, not an Odoo one: letter-spacing breaks
+  the joined letters of cursive scripts (MDN,
+  [letter-spacing, internationalization concerns](https://developer.mozilla.org/en-US/docs/Web/CSS/letter-spacing#internationalization_concerns)).
+  Scope it to English (`:lang(en)` or `[lang^="en"]`).
 - **Logical CSS properties only** (`margin-inline-start`, `inset-inline-end`, `text-align:
   start`), so one stylesheet serves both directions.
-- **Every snippet renders in the Insert-block panel without a website request.** The panel is
-  rendered from a backend request, and one failing snippet empties the whole panel. Do not read
+- **Every snippet renders in the Insert-block panel without a website request.** Observed on Odoo
+  19.0 projects, not traced to Odoo source: the panel was rendered from a backend request, and one
+  failing snippet emptied the whole panel. Do not read
   `request.website` directly in a snippet template; use
   `env['website'].get_current_website()`, which also works without a frontend request
   ([19.0](https://github.com/odoo/odoo/blob/19.0/addons/website/models/website.py#L1386)).
 - **An xpath into an Odoo template must match exactly one node.** Name the node by id or
   attribute instead of position (`[1]`), and test the xpath against the parent template, because
-  an Odoo upgrade can reshape it.
+  an Odoo upgrade can reshape it. Odoo acts on the first match only and fails on no match (matrix
+  row "Inheritance xpath").
 - **Live content in a snippet stores settings, not data.** Keep the settings in `data-*`
-  attributes and fetch the records with an interaction, or the snippet freezes the data it had
-  when it was dropped.
+  attributes and fetch the records with an interaction. Observed on Odoo 19.0 projects, not traced
+  to Odoo source: a snippet that rendered records froze the data it had when it was dropped.
 - **Keep a decision log** (`tools/audit.md`): for each fix, the report, the cause, the decision
   and how it was checked. Read it before changing something that looks odd.
 
