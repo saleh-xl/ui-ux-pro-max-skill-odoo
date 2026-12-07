@@ -74,6 +74,8 @@ Extract key information from user request:
 - **Stack**: whatever the user is actually building with — infer it from the project
   (package.json, existing files, explicit request) or ask. Then load its rules with
   `--stack <name>` (see "Available Stacks"). Do not assume React Native.
+  A folder with `__manifest__.py` whose `depends` includes `website` is an Odoo website:
+  use `--stack odoo` (the Odoo version is the first part of its `version`; ask if absent).
 - **Platform**: web or native app. Several sections below are scoped to App UI
   (iOS/Android/React Native/Flutter) and do not apply to desktop-web work —
   safe areas, haptics, bottom nav and Dynamic Type are mobile-only concerns.

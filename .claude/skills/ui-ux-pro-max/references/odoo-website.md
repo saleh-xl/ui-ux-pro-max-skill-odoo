@@ -46,12 +46,14 @@ website_example/
   __init__.py            pre_init / post_init hooks (languages, homepage protection)
   views/
     layout.xml           header, footer, language selector (inherit website.layout)
+    shop.xml             with --shop only: class hooks on the shop page and product card (website_sale)
     snippets/s_example.xml
     snippets/snippets.xml   registration in the Insert-block panel (website.snippets)
     options.xml          17.0/18.0 only: XML editor options (website.snippet_options)
   static/src/
     scss/primary_variables.scss   palettes and fonts (web._assets_primary_variables)
     scss/                         tokens, typography, components, layout, snippets (in that order)
+    scss/shop.scss                with --shop only: styles for the shop page and product card
     js/ or interactions/          public JavaScript (publicWidget or Interaction)
     website_builder/              19.0/20.0 only: editor option components and templates
     img/                          snippet thumbnails (17.0) and images
@@ -83,6 +85,7 @@ prove the claim.
 | Snippet option declaration | XML: a view inheriting `website.snippet_options` adds `<div data-selector=".s_example" data-js="Example">` with `we-*` widgets; optional JS `options.registry.Example = options.Class.extend({...})` from `@web_editor/js/editor/snippets.options`: [template](https://github.com/odoo/odoo/blob/17.0/addons/website/views/snippets/snippets.xml#L395), [example](https://github.com/odoo/odoo/blob/17.0/addons/website/views/snippets/s_alert.xml#L13), [JS exports](https://github.com/odoo/odoo/blob/17.0/addons/web_editor/static/src/js/editor/snippets.options.js#L9812) | Same as 17.0: [template](https://github.com/odoo/odoo/blob/18.0/addons/website/views/snippets/snippets.xml#L684), [example](https://github.com/odoo/odoo/blob/18.0/addons/website/views/snippets/s_alert.xml#L13), [JS exports](https://github.com/odoo/odoo/blob/18.0/addons/web_editor/static/src/js/editor/snippets.options.js#L10083) | JS: `class ExampleOption extends BaseOptionComponent` (from `@html_builder/core/utils`) with `static template` and `static selector`, listed in `resources.builder_options` of a `Plugin` (from `@html_editor/plugin`) added to `registry.category("website-plugins")`; the template is an OWL `<t t-name>` file in `website.website_builder_assets`: [BaseOptionComponent](https://github.com/odoo/odoo/blob/19.0/addons/html_builder/static/src/core/utils.js#L1111), [example](https://github.com/odoo/odoo/blob/19.0/addons/website/static/src/builder/plugins/options/faq_horizontal_option_plugin.js#L7), [read by the builder](https://github.com/odoo/odoo/blob/19.0/addons/html_builder/static/src/core/builder_options_plugin.js#L148), [plugin registry](https://github.com/odoo/odoo/blob/19.0/addons/website/static/src/builder/website_builder.js#L247) | XML: extend the OWL template `website.BuilderOptions` (`t-inherit="website.BuilderOptions" t-inherit-mode="extension"`, xpath `//t[@id='snippet_specific_options']`) with an element such as `<example_option template="website_example.ExampleOption" selector=".s_example"/>`; `selector` is required, `template` too when no class is registered: [template](https://github.com/odoo/odoo/blob/20.0/addons/website/static/src/builder/website_options.xml#L4), [hook](https://github.com/odoo/odoo/blob/20.0/addons/website/static/src/builder/website_options.xml#L101), [example](https://github.com/odoo/odoo/blob/20.0/addons/website/static/src/builder/plugins/options/faq_horizontal_option.xml#L17), [parser](https://github.com/odoo/odoo/blob/20.0/addons/html_builder/static/src/core/builder_options_plugin.js#L682), [checks](https://github.com/odoo/odoo/blob/20.0/addons/html_builder/static/src/core/builder_options_plugin.js#L742) |
 | Option that toggles a class or `data-*` | `<we-button data-select-class="is-wide">` in a `we-select` (or `we-checkbox`); `data-select-data-attribute` for `data-*`: [selectClass](https://github.com/odoo/odoo/blob/17.0/addons/web_editor/static/src/js/editor/snippets.options.js#L3490), [selectDataAttribute](https://github.com/odoo/odoo/blob/17.0/addons/web_editor/static/src/js/editor/snippets.options.js#L3510) | Same as 17.0: [selectClass](https://github.com/odoo/odoo/blob/18.0/addons/web_editor/static/src/js/editor/snippets.options.js#L3540), [selectDataAttribute](https://github.com/odoo/odoo/blob/18.0/addons/web_editor/static/src/js/editor/snippets.options.js#L3560) | `<BuilderSelectItem classAction="'is-wide'">` (or `BuilderCheckbox`); `dataAttributeAction` for `data-*`: [classAction](https://github.com/odoo/odoo/blob/19.0/addons/html_builder/static/src/core/core_builder_action_plugin.js#L128), [dataAttributeAction](https://github.com/odoo/odoo/blob/19.0/addons/html_builder/static/src/core/core_builder_action_plugin.js#L184), [example](https://github.com/odoo/odoo/blob/19.0/addons/html_builder/static/src/plugins/alert_option.xml#L7) | Same as 19.0: [classAction](https://github.com/odoo/odoo/blob/20.0/addons/html_builder/static/src/core/core_builder_action_plugin.js#L134), [dataAttributeAction](https://github.com/odoo/odoo/blob/20.0/addons/html_builder/static/src/core/core_builder_action_plugin.js#L190), [example](https://github.com/odoo/odoo/blob/20.0/addons/html_builder/static/src/plugins/alert_option.xml#L7) |
 | Colour palettes | `$o-color-palettes` is a map: palette name to a map of `'o-color-1'` ... `'o-color-5'` plus `'menu'`, `'footer'`, `'copyright'`; `$o-selected-color-palettes-names` is the list the Theme tab proposes: [palettes](https://github.com/odoo/odoo/blob/17.0/addons/website/static/src/scss/primary_variables.scss#L55), [entry shape](https://github.com/odoo/odoo/blob/17.0/addons/website/static/src/scss/primary_variables.scss#L108), [names](https://github.com/odoo/odoo/blob/17.0/addons/website/static/src/scss/primary_variables.scss#L1930) | Same names and shape: [palettes](https://github.com/odoo/odoo/blob/18.0/addons/website/static/src/scss/primary_variables.scss#L55), [entry shape](https://github.com/odoo/odoo/blob/18.0/addons/website/static/src/scss/primary_variables.scss#L116), [names](https://github.com/odoo/odoo/blob/18.0/addons/website/static/src/scss/primary_variables.scss#L2036) | Same names and shape: [palettes](https://github.com/odoo/odoo/blob/19.0/addons/website/static/src/scss/primary_variables.scss#L61), [entry shape](https://github.com/odoo/odoo/blob/19.0/addons/website/static/src/scss/primary_variables.scss#L123), [names](https://github.com/odoo/odoo/blob/19.0/addons/website/static/src/scss/primary_variables.scss#L2043) | Same names and shape: [palettes](https://github.com/odoo/odoo/blob/20.0/addons/website/static/src/scss/primary_variables.scss#L72), [entry shape](https://github.com/odoo/odoo/blob/20.0/addons/website/static/src/scss/primary_variables.scss#L144), [names](https://github.com/odoo/odoo/blob/20.0/addons/website/static/src/scss/primary_variables.scss#L2064) |
+| Default palette `base-1` | `o-color-1` to `o-color-5`: #714B67, #8595A2, #F3F2F2, #FFFFFF, #111827; colour 1 is `$o-enterprise-color`: [palette](https://github.com/odoo/odoo/blob/17.0/addons/web_editor/static/src/scss/web_editor.variables.scss#L287), [colour 1](https://github.com/odoo/odoo/blob/17.0/addons/web/static/src/scss/primary_variables.scss#L70) | `o-color-1` to `o-color-5`: #714B67, #2D3142, #F3F2F2, #FFFFFF, #111827; colour 1 is `$o-enterprise-color`: [palette](https://github.com/odoo/odoo/blob/18.0/addons/web_editor/static/src/scss/web_editor.variables.scss#L287), [colour 1](https://github.com/odoo/odoo/blob/18.0/addons/web/static/src/scss/primary_variables.scss#L74) | `o-color-1` to `o-color-5`: #714B67, #F0CDA8, #F6F5F4, #FFFFFF, #1B1319; colour 1 is `$o-enterprise-color`: [palette](https://github.com/odoo/odoo/blob/19.0/addons/html_editor/static/src/scss/html_editor.variables.scss#L119), [colour 1](https://github.com/odoo/odoo/blob/19.0/addons/web/static/src/scss/primary_variables.scss#L74) | `o-color-1` to `o-color-5`: #714B67, #F0CDA8, #F6F5F4, #FFFFFF, #1B1319; colour 1 is `$o-enterprise-color`: [palette](https://github.com/odoo/odoo/blob/20.0/addons/html_editor/static/src/scss/html_editor.variables.scss#L119), [colour 1](https://github.com/odoo/odoo/blob/20.0/addons/web/static/src/scss/primary_variables.scss#L105) |
 | Fonts and theme defaults | `$o-theme-font-configs`: font name to `('family': ..., 'url': <Google Fonts part>, 'properties': ...)`; `$o-website-values-palettes`: a list of maps whose keys include `'color-palettes-name'`, `'font'`, `'headings-font'`; default base font `'SYSTEM_FONTS'`: [font configs](https://github.com/odoo/odoo/blob/17.0/addons/website/static/src/scss/primary_variables.scss#L2135), [values palettes](https://github.com/odoo/odoo/blob/17.0/addons/website/static/src/scss/primary_variables.scss#L2076), [keys](https://github.com/odoo/odoo/blob/17.0/addons/website/static/src/scss/primary_variables.scss#L1992) | Same names and shape; default fonts `'Inter Tight'` (headings) and `'Inter'`: [font configs](https://github.com/odoo/odoo/blob/18.0/addons/website/static/src/scss/primary_variables.scss#L2264), [values palettes](https://github.com/odoo/odoo/blob/18.0/addons/website/static/src/scss/primary_variables.scss#L2204), [keys](https://github.com/odoo/odoo/blob/18.0/addons/website/static/src/scss/primary_variables.scss#L2120) | Same names and shape; headings default is `$o-website-default-headings-font`: [font configs](https://github.com/odoo/odoo/blob/19.0/addons/website/static/src/scss/primary_variables.scss#L2273), [values palettes](https://github.com/odoo/odoo/blob/19.0/addons/website/static/src/scss/primary_variables.scss#L2212), [keys](https://github.com/odoo/odoo/blob/19.0/addons/website/static/src/scss/primary_variables.scss#L2127) | Same as 19.0: [font configs](https://github.com/odoo/odoo/blob/20.0/addons/website/static/src/scss/primary_variables.scss#L2350), [values palettes](https://github.com/odoo/odoo/blob/20.0/addons/website/static/src/scss/primary_variables.scss#L2289), [keys](https://github.com/odoo/odoo/blob/20.0/addons/website/static/src/scss/primary_variables.scss#L2162) |
 | Asset order | Bundles are built in module dependency order, so a theme that depends on `website` loads after it: [sort](https://github.com/odoo/odoo/blob/17.0/odoo/addons/base/models/ir_asset.py#L153) | [sort](https://github.com/odoo/odoo/blob/18.0/odoo/addons/base/models/ir_asset.py#L153) | [sort](https://github.com/odoo/odoo/blob/19.0/odoo/addons/base/models/ir_asset.py#L156) | [sort](https://github.com/odoo/odoo/blob/20.0/odoo/addons/base/models/ir_asset.py#L146) |
 | Header and footer templates | `website.layout` (inherits `portal.frontend_layout`); header styles are views inheriting it, e.g. `website.template_header_default` replaces `//header//nav`; footer styles such as `website.footer_custom` replace `//div[@id='footer']`; `website.header_language_selector`: [layout](https://github.com/odoo/odoo/blob/17.0/addons/website/views/website_templates.xml#L49), [header](https://github.com/odoo/odoo/blob/17.0/addons/website/views/website_templates.xml#L483), [footer](https://github.com/odoo/odoo/blob/17.0/addons/website/views/website_templates.xml#L1637), [language](https://github.com/odoo/odoo/blob/17.0/addons/website/views/website_templates.xml#L2181) | Same ids and xpaths: [layout](https://github.com/odoo/odoo/blob/18.0/addons/website/views/website_templates.xml#L39), [header](https://github.com/odoo/odoo/blob/18.0/addons/website/views/website_templates.xml#L494), [footer](https://github.com/odoo/odoo/blob/18.0/addons/website/views/website_templates.xml#L1661), [language](https://github.com/odoo/odoo/blob/18.0/addons/website/views/website_templates.xml#L2204) | Same ids and xpaths: [layout](https://github.com/odoo/odoo/blob/19.0/addons/website/views/website_templates.xml#L81), [header](https://github.com/odoo/odoo/blob/19.0/addons/website/views/website_templates.xml#L524), [footer](https://github.com/odoo/odoo/blob/19.0/addons/website/views/website_templates.xml#L1639), [language](https://github.com/odoo/odoo/blob/19.0/addons/website/views/website_templates.xml#L2575) | Same ids and xpaths: [layout](https://github.com/odoo/odoo/blob/20.0/addons/website/views/website_templates.xml#L81), [header](https://github.com/odoo/odoo/blob/20.0/addons/website/views/website_templates.xml#L649), [footer](https://github.com/odoo/odoo/blob/20.0/addons/website/views/website_templates.xml#L1781), [language](https://github.com/odoo/odoo/blob/20.0/addons/website/views/website_templates.xml#L2732) |
@@ -218,18 +221,59 @@ Re-check the observed ones on other versions.
 
 ## Using the tools together
 
-The Odoo stack data and two scripts work together. The stack and the scripts are still being
-added; the exact commands go here once they ship.
+The `odoo` stack data and two scripts work together. Run them from the skill folder.
 
-1. **Rules:** search the `odoo` stack (`--stack odoo`). Each rule says which Odoo versions it
-   applies to. Read the rules for the area you are about to change.
-2. **Generator** (`odoo_theme.py`): takes a module name and `--odoo <17|18|19|20>`, and writes a
-   minimal module for that version: manifest with the right bundles, layout, one complete
-   example snippet with an option that toggles a class, ordered SCSS, `i18n/`, tests and a tour.
-   It refuses a folder that already has files.
-3. **Checker** (`odoo_check.py`): takes a module folder (and `--odoo` when the manifest has no
-   series) and reports the rule violations that can be found from the files, with the rule id.
-   Run it after each change and before each commit.
+1. **Rules:** search the `odoo` stack: `python scripts/search.py "<keyword>" --stack odoo`. Each
+   rule says which Odoo versions it applies to. Read the rules for the area you are about to
+   change.
+2. **Generator** (new site):
+
+   ```bash
+   python scripts/odoo_theme.py <module> --odoo 17|18|19|20 [--name "<display>"] [--shop] [--colors "#hex,#hex,#hex,#hex,#hex"] [--heading-font "<Google font>"] [--body-font "<Google font>"] [--output-dir <dir>]
+   ```
+
+   It writes a minimal module for that version: manifest with the right bundles, layout, one
+   complete example snippet with an option that toggles a class, ordered SCSS, `i18n/`, tests and
+   a tour. `--shop` adds the `website_sale` dependency, `views/shop.xml` and
+   `static/src/scss/shop.scss`. It refuses a folder that already has files, core Odoo module
+   names and names that start with `theme_`; use `website_<name>`. Exit code 0 done, 2 refused.
+3. **Checker** (existing module):
+
+   ```bash
+   python scripts/odoo_check.py <module_path> [--odoo 17|18|19|20] [--json]
+   ```
+
+   It reports the rule violations that can be found from the files, with the rule id. Exit code
+   0 clean, 1 findings, 2 bad input. Run it after each change and before each commit.
 
 Read the version from the manifest (`"19.0.1.0.0"` means 19). If it has no series, ask the user
 which Odoo version runs the site.
+
+### From `--design-system` to the generator
+
+`python scripts/search.py "<product> <style>" --design-system` prints a COLORS block and a
+TYPOGRAPHY block. The generator wants the five colours in Odoo's palette order, which the
+generated `primary_variables.scss` writes as `o-color-1` to `o-color-5` (see the "Default
+palette `base-1`" row: colour 1 is the brand colour, 2 the secondary, 3 a light surface, 4 white
+or the page background, 5 the dark text colour):
+
+| Slot | Meaning in Odoo's palette | Take from `--design-system` |
+|---|---|---|
+| 1 | brand colour | Primary |
+| 2 | secondary colour | Secondary |
+| 3 | light surface | Muted |
+| 4 | page background | Background |
+| 5 | text colour | Foreground |
+
+Pass them as `--colors "<Primary>,<Secondary>,<Muted>,<Background>,<Foreground>"`. Pass the
+heading font of the TYPOGRAPHY block as `--heading-font` and the body font as `--body-font`
+(both are Google Fonts family names). The values land in `web._assets_primary_variables`, so the
+client changes them later in the Theme tab of the editor.
+
+### Other facts the generated module depends on
+
+- The tour test skips when `websocket-client` is not installed; install it, or a green run can
+  hide a tour that never ran.
+- Install `rtlcss` on the server when the site has an RTL language such as Arabic.
+- Bump the manifest `version` on every deploy to Odoo.sh.
+- Static files are cached for about a week; rename a changed file.
