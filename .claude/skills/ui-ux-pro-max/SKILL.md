@@ -204,7 +204,7 @@ python scripts/odoo_theme.py <module> --odoo 17|18|19|20 [--name "<display>"] [-
 - **Module name:** `^[a-z][a-z0-9_]{2,}$`. Use `website_<name>` (for example `website_example`). Names that start with `theme_` are refused: Odoo's theming guide asks for `website_`, and `theme_*` modules go through website's per-website theme machinery, which breaks editing. Core Odoo module names are refused too.
 - **Version:** 17 and 18 use the legacy profile (`publicWidget`, `website.snippet_options`). 19 and 20 use the builder profile (`Interaction`, `html_builder` options: plugin classes on 19, XML in `website.BuilderOptions` on 20).
 - **`--shop`:** adds the `website_sale` dependency, `views/shop.xml` (class hooks on the shop page and the product card) and `static/src/scss/shop.scss`.
-- **`--colors`:** 5 hex colours, in Odoo's palette order `o-color-1` to `o-color-5`: Primary, Secondary, Muted (light surface), Background, Foreground (text) from the `--design-system` COLORS block. They go into `web._assets_primary_variables`, so the client edits them in the editor's Theme tab.
+- **`--colors`:** 5 hex colours, in Odoo's palette order `o-color-1` to `o-color-5`: Primary, Secondary, Muted (light surface), Background, Foreground from the `--design-system` COLORS block (slot 5 is the dark colour, Bootstrap `$dark`, often used for headings; body text contrasts automatically). The design system's Accent/CTA, Card and Muted Foreground colours are not carried over. They go into `web._assets_primary_variables`, so the client edits them in the editor's Theme tab.
 - **`--heading-font`, `--body-font`:** the Google fonts of the `--design-system` TYPOGRAPHY block (heading / body).
 - Exit code: 0 done, 2 refused (bad name, bad colours, folder not empty).
 

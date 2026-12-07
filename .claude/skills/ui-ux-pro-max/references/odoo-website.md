@@ -255,7 +255,7 @@ which Odoo version runs the site.
 TYPOGRAPHY block. The generator wants the five colours in Odoo's palette order, which the
 generated `primary_variables.scss` writes as `o-color-1` to `o-color-5` (see the "Default
 palette `base-1`" row: colour 1 is the brand colour, 2 the secondary, 3 a light surface, 4 white
-or the page background, 5 the dark text colour):
+or the page background, 5 the dark colour):
 
 | Slot | Meaning in Odoo's palette | Take from `--design-system` |
 |---|---|---|
@@ -263,7 +263,14 @@ or the page background, 5 the dark text colour):
 | 2 | secondary colour | Secondary |
 | 3 | light surface | Muted |
 | 4 | page background | Background |
-| 5 | text colour | Foreground |
+| 5 | dark colour: Bootstrap `$dark`, which many palettes use for headings | Foreground |
+
+Slot 5 is not the body text colour. Odoo computes the body text so it contrasts with the
+background (`$dark` and `$body-color` in `bootstrap_overridden.scss`:
+[17.0](https://github.com/odoo/odoo/blob/17.0/addons/website/static/src/scss/bootstrap_overridden.scss#L20), [18.0](https://github.com/odoo/odoo/blob/18.0/addons/website/static/src/scss/bootstrap_overridden.scss#L20), [19.0](https://github.com/odoo/odoo/blob/19.0/addons/website/static/src/scss/bootstrap_overridden.scss#L20), [20.0](https://github.com/odoo/odoo/blob/20.0/addons/website/static/src/scss/bootstrap_overridden.scss#L20);
+body text [17.0](https://github.com/odoo/odoo/blob/17.0/addons/website/static/src/scss/bootstrap_overridden.scss#L70), [18.0](https://github.com/odoo/odoo/blob/18.0/addons/website/static/src/scss/bootstrap_overridden.scss#L73), [19.0](https://github.com/odoo/odoo/blob/19.0/addons/website/static/src/scss/bootstrap_overridden.scss#L74), [20.0](https://github.com/odoo/odoo/blob/20.0/addons/website/static/src/scss/bootstrap_overridden.scss#L74)).
+The design system's Accent/CTA, Card and Muted Foreground colours are not carried over: Odoo's
+palette has no slot for them.
 
 Pass them as `--colors "<Primary>,<Secondary>,<Muted>,<Background>,<Foreground>"`. Pass the
 heading font of the TYPOGRAPHY block as `--heading-font` and the body font as `--body-font`
@@ -277,3 +284,40 @@ client changes them later in the Theme tab of the editor.
 - Install `rtlcss` on the server when the site has an RTL language such as Arabic.
 - Bump the manifest `version` on every deploy to Odoo.sh.
 - Static files are cached for about a week; rename a changed file.
+
+## Odoo 19 trial (2026-12-07)
+
+The generator was tested on a real Odoo 19.0 install, on a throwaway PostgreSQL cluster, a new
+database per module and HTTP port 8170 (never the live service or its databases).
+
+```sh
+python scripts/odoo_theme.py website_trial --odoo 19 --name "ثيم تجريبي" --output-dir <addons>
+python scripts/odoo_theme.py website_trial_shop --odoo 19 --shop --output-dir <addons>
+python scripts/odoo_check.py <addons>/website_trial --odoo 19        # no findings
+odoo-bin --db_host=<host> --db_port=<port> --db_user=<user> --data-dir=<dir> \
+  --addons-path=<odoo>/odoo/addons,<addons> --http-port=8170 --log-level=info \
+  --screenshots=<dir> -d <new_db> -i website_trial \
+  --test-enable --test-tags /website_trial --stop-after-init
+```
+
+- **Install and tests.** Both modules install with no SCSS, asset, view or translation warning.
+  The guards and the install tests pass: both languages are active, the snippet renders, the
+  Arabic source stays under `ar_001` and `en_US` holds the English. On `/ar` the page has
+  `dir="rtl"` and the RTL bundle is built by `rtlcss` with the module's rules.
+- **Editor check** (by hand, shop module): the hero is in the Intro group and inserts; its
+  "Tinted background" option toggles `o_website_trial_shop_hero_tinted`, which survives the save
+  on `/` and `/ar`; a new palette in the Theme tab changes `--o-color-1` and the hero tint
+  follows. A block inserted while editing in English keeps its English text on `/ar` until it is
+  translated: normal Odoo behaviour for new content.
+- **Tour.** It runs (not skipped) but fails on the Windows test machine: the browser freezes at
+  the first click inside the editor iframe (Chrome 159, Edge 158, headless or not). Odoo's own
+  `website` `TestSnippets` tours freeze at the same step there, so this is a limit of that
+  environment. The tour still needs a run on Linux or runbot.
+- **Fixed after the trial.** The manifest had no `author`: Odoo 19.0/20.0 log "Missing `author`
+  key" on every load and 17.0/18.0 credit the module to Odoo S.A.; the generator now writes
+  Odoo's scaffold placeholder `'author': 'My Company'` with proof links.
+- **Windows tips.** In Git Bash set `MSYS_NO_PATHCONV=1`, or `--test-tags /<module>` becomes a
+  Windows path and no module test runs. Set `PYTHONUTF8=1`, or the log file is written in the
+  locale code page and tour lines fail to log. Pass `--screenshots=<dir>` to keep Chrome logs and
+  screenshots where you want them. Do not use `--dev=xml` when checking `/en`: it reads views from
+  the files and shows the Arabic source.
