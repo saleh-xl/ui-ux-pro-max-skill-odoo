@@ -189,7 +189,7 @@ Domain is auto-detected from the query if `--domain` is omitted — but auto-det
 python scripts/search.py "<keyword>" --stack <stack>
 ```
 
-**Available stacks:** `react`, `nextjs`, `vue`, `svelte`, `astro`, `nuxtjs`, `nuxt-ui`, `angular`, `laravel`, `swiftui`, `react-native`, `flutter`, `jetpack-compose`, `html-tailwind`, `shadcn`, `threejs`, `javafx`, `wpf`, `winui`, `avalonia`, `uno`, `uwp`, `odoo`. Use the stack detected in Step 1.
+**Available stacks:** `react`, `nextjs`, `vue`, `svelte`, `astro`, `nuxtjs`, `nuxt-ui`, `angular`, `laravel`, `swiftui`, `react-native`, `flutter`, `jetpack-compose`, `html-tailwind`, `shadcn`, `threejs`, `javafx`, `wpf`, `winui`, `avalonia`, `uno`, `uwp`, `pyside6-qss`, `odoo`. Use the stack detected in Step 1.
 
 ### Odoo websites
 
@@ -210,7 +210,7 @@ python scripts/odoo_theme.py <module> --odoo 17|18|19|20 [--name "<display>"] [-
 
 **Existing module:** run `python scripts/odoo_check.py <module>` (add `--odoo 17|18|19|20` if the manifest has no series, `--json` for machine output). Exit code 0 clean, 1 findings, 2 bad input. Then search the rules of the area you change: `python scripts/search.py "<keyword>" --stack odoo`. Fix every finding before you commit.
 
-**Server notes:** the generated tour test skips when `websocket-client` is not installed, so a green run can hide a tour that never ran. Install `rtlcss` on the server for Arabic (RTL) CSS. Bump the module `version` so Odoo.sh updates it on deploy. Static files are cached for about a week: give a changed file a new name.
+**Server notes:** the generated tour test skips with a reason when `websocket-client` is not installed, so a green run can hide a tour that never ran: check the skipped count, and install `websocket-client` on the test host. Install `rtlcss` on the server for Arabic (RTL) CSS. Bump the module `version` so Odoo.sh updates it on deploy. Static files are cached for about a week: give a changed image or video a new name. Do not rename bundled SCSS or JS: after editing one, drop the built bundles (see the reference, "Development loop").
 
 
 ---

@@ -952,10 +952,9 @@ from pathlib import Path
 from odoo.tests.common import BaseCase, tagged
 
 MODULE_DIR = Path(__file__).resolve().parents[1]
-SKIPPED_DIRS = {"tests", "node_modules", "lib"}
+# Vendored files under static/lib are checked too, as odoo_check.py does.
+SKIPPED_DIRS = {"tests", "node_modules"}
 
-BLOCK_COMMENT = re.compile(r"/\*.*?\*/", re.S)
-LINE_COMMENT = re.compile(r"(?<![:\w])//[^\n]*")
 XML_COMMENT = re.compile(r"<!--.*?-->", re.S)
 # A declaration starts after "{", ";" or the "}" that closes a nested block.
 DECLARATION = re.compile(r"(?:^|[{;}])\s*([a-z-]+)\s*:\s*([^;{}]*)")
@@ -972,6 +971,42 @@ SIZE_ATTR = re.compile(r"(?<![\w:.-])(width|height)\s*=")
 
 def _blank(match):
     return re.sub(r"[^\n]", " ", match.group(0))
+
+
+def _strip_comments(text, line_comments):
+    """Blank out /* */ comments (and // comments in SCSS), keeping every newline.
+
+    Quoted strings and url(...) bodies are copied as they are, so a "//" or "/*" inside them
+    never starts a comment (the same scan as odoo_check.py).
+    """
+    out, i, n = [], 0, len(text)
+    while i < n:
+        ch = text[i]
+        if ch in "\"'`":
+            j = i + 1
+            while j < n and text[j] != ch:
+                j += 2 if text[j] == "\\" else 1
+            out.append(text[i:j + 1])
+            i = j + 1
+        elif ch == "u" and text[i:i + 4].lower() == "url(" and (i == 0 or not (text[i - 1].isalnum() or text[i - 1] in "-_")):
+            j = text.find(")", i)
+            j = n - 1 if j < 0 else j
+            out.append(text[i:j + 1])
+            i = j + 1
+        elif text.startswith("/*", i):
+            j = text.find("*/", i + 2)
+            j = n if j < 0 else j + 2
+            out.append(re.sub(r"[^\n]", " ", text[i:j]))
+            i = j
+        elif line_comments and text.startswith("//", i):
+            j = text.find("\n", i)
+            j = n if j < 0 else j
+            out.append(" " * (j - i))
+            i = j
+        else:
+            out.append(ch)
+            i += 1
+    return "".join(out)
 
 
 def _line(text, pos):
@@ -1006,9 +1041,7 @@ def find_violations(root=MODULE_DIR):
     root = Path(root)
     found = []
     for rel, text in _files(root, {".scss", ".css"}):
-        text = BLOCK_COMMENT.sub(_blank, text)
-        if rel.endswith(".scss"):
-            text = LINE_COMMENT.sub(_blank, text)
+        text = _strip_comments(text, rel.endswith(".scss"))
         for m in DECLARATION.finditer(text):
             prop = m.group(1).lower()
             value = IMPORTANT.sub("", m.group(2).strip()).lower()

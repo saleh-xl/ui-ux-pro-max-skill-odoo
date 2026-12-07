@@ -65,6 +65,28 @@ class TestOdooSkillDocs(unittest.TestCase):
             self.assertIn(second, cell)
             self.assertRegex(cell, rf"https://github\.com/odoo/odoo/blob/{re.escape(version)}/\S+#L\d+")
 
+    def test_skill_md_lists_every_stack_it_counts(self):
+        text = _read(self, SKILL)
+        listed = re.findall(r"`([a-z0-9-]+)`", re.search(r"\*\*Available stacks:\*\* (.+)", text).group(1))
+        template = _read(self, TEMPLATE)
+        shared = re.findall(r"`([a-z0-9-]+)`", re.search(r"### Available Stacks\s+(.+)", template).group(1))
+        self.assertEqual(sorted(listed), sorted(shared))
+        self.assertEqual(len(set(listed)), len(listed))
+        self.assertIn(f"{len(listed)} technology stacks", text)
+
+    def test_cache_advice_is_limited_to_directly_linked_files(self):
+        # Rule 34 covers a changed image or video; bundled SCSS/JS follow rule 35 instead.
+        skill = _read(self, SKILL)
+        notes = re.search(r"\*\*Server notes:\*\*(.+)", skill).group(1)
+        reference = _read(self, REFERENCE)
+        facts = reference[reference.index("### Other facts the generated module depends on"):]
+        facts = facts[:facts.index("\n## ")]
+        for text in (notes, facts):
+            self.assertIn("a changed image or video", text)
+            self.assertNotIn("rename a changed file", text)
+            self.assertNotIn("give a changed file a new name", text)
+            self.assertIn("bundle", text)
+
     def test_reference_layout_lists_shop_files(self):
         text = _read(self, REFERENCE)
         self.assertIn("views/shop.xml", text)

@@ -235,6 +235,9 @@ class CliTests(unittest.TestCase):
             self.assertTrue(any(s.startswith(n) for s in skipped), n)
         self.assertEqual(err.strip(), "skipped (no Odoo version, pass --odoo): "
                          "#5 bundle keys, #6 manifest version, #8 public JS import")
+        # Also on stdout, next to "no findings", for runs that discard stderr (final review).
+        self.assertEqual(out.strip(), f"{fx.module}: no findings; skipped (no Odoo version, pass --odoo): "
+                         "#5 bundle keys, #6 manifest version, #8 public JS import")
         data = json.loads(out_json)
         self.assertIsNone(data["version"])
         self.assertEqual(data["skipped"], skipped)

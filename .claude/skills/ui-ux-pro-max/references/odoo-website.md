@@ -38,28 +38,37 @@ Do not build a static site and convert its pages into Odoo views.
 
 ## Module layout
 
-A small theme module looks like this (names are examples):
+This is the tree `odoo_theme.py` writes for `website_example`, with one example block
+(`<snippet>` = `s_website_example_hero`). Some files exist on some versions only, as noted:
 
 ```
 website_example/
-  __manifest__.py        version "<series>.1.0.0", depends, data, assets, hooks
-  __init__.py            pre_init / post_init hooks (languages, homepage protection)
+  __manifest__.py        version "<series>.1.0.0", depends, data, assets, pre_init/post_init hooks
+  __init__.py            imports the hooks
+  hooks.py               pre_init_hook / post_init_hook: activate Arabic and English, offer both on every website
   views/
     layout.xml           header, footer, language selector (inherit website.layout)
     shop.xml             with --shop only: class hooks on the shop page and product card (website_sale)
-    snippets/s_example.xml
-    snippets/snippets.xml   registration in the Insert-block panel (website.snippets)
-    options.xml          17.0/18.0 only: XML editor options (website.snippet_options)
-  static/src/
-    scss/primary_variables.scss   palettes and fonts (web._assets_primary_variables)
-    scss/                         tokens, typography, components, layout, snippets (in that order)
-    scss/shop.scss                with --shop only: styles for the shop page and product card
-    js/ or interactions/          public JavaScript (publicWidget or Interaction)
-    website_builder/              19.0/20.0 only: editor option components and templates
-    img/                          snippet thumbnails (17.0) and images
-  i18n/                  ar.po, en.po (see "Translations")
-  tests/                 Python tests and tour launchers
-  static/tests/tours/    editor tours
+    snippets/
+      s_website_example_hero.xml           the example block (copy it to make more)
+      s_website_example_hero_options.xml   17.0/18.0 only: XML editor option (website.snippet_options)
+      snippets.xml                         registration in the Insert-block panel (website.snippets)
+  static/
+    src/
+      scss/
+        primary_variables.scss   palettes and fonts (web._assets_primary_variables)
+        tokens.scss              tokens, typography, components, layout: web.assets_frontend, in that order
+        typography.scss
+        components.scss
+        layout.scss
+        shop.scss                with --shop only: styles for the shop page and product card
+      snippets/<snippet>/        one folder per block: hero.scss and hero.js (publicWidget on 17.0/18.0, Interaction on 19.0/20.0)
+      editor/                    17.0/18.0 only: editor option JS (website.assets_wysiwyg)
+      website_builder/           19.0/20.0 only: editor option template, plus its plugin JS on 19.0 (website.website_builder_assets)
+      img/snippets_thumbs/       17.0 only: the block's thumbnail in the Insert-block panel
+    tests/tours/                 editor tour (web.assets_tests)
+  i18n/                  ar.po, en.po (see "Translations"); no .pot
+  tests/                 test_install.py, test_guards.py (static rule guards), test_tour.py (tour launcher)
   README.md
   tools/audit.md         decision log: problem, cause, decision, how it was checked
 ```
@@ -183,8 +192,9 @@ fonts from the design system this skill generates (`--design-system`).
   editor's panels sit on the wrong side and, on 19.0, the Insert-block dialog showed an empty
   grey area.
 - **Tours need Chrome and `websocket-client`.** Without the package Odoo skips the tour test
-  instead of failing it, so a green run can hide a tour that never ran. Make the test suite fail
-  or warn when the package is missing.
+  instead of failing it, so a green run can hide a tour that never ran. The generated tour test
+  skips with a clear reason when `websocket-client` is missing: check the skipped count in the
+  test summary, and install `websocket-client` on the test host.
 
 ## Rules learned the hard way
 
@@ -194,9 +204,16 @@ Re-check the observed ones on other versions.
 
 - **Options write a class or a `data-*` attribute only.** The effect lives in SCSS or the
   interaction. Guard the contract with a test that reads both sides.
-- **No `width`/`height` attributes on snippet `<img>`.** Observed on Odoo 19.0 projects, not traced
-  to Odoo source: the editor turned them into inline styles on save. Reserve space with CSS
-  `aspect-ratio` instead.
+- **No `width`/`height` attributes on snippet `<img>`.** The editor's image Size option writes the
+  chosen width as an inline style: the `ImageTools` "Size" buttons on
+  [17.0](https://github.com/odoo/odoo/blob/17.0/addons/web_editor/views/snippets.xml#L745) and
+  [18.0](https://github.com/odoo/odoo/blob/18.0/addons/web_editor/views/snippets.xml#L744),
+  `resizeImage` on
+  [19.0](https://github.com/odoo/odoo/blob/19.0/addons/html_editor/static/src/main/media/image_plugin.js#L272) and
+  [20.0](https://github.com/odoo/odoo/blob/20.0/addons/html_editor/static/src/main/media/image_plugin.js#L245).
+  That style overrides a `width` attribute, and a `height` attribute keeps the old height unless
+  CSS resets it, so the resized image is stretched. Size the image in SCSS and reserve space with
+  CSS `aspect-ratio`.
 - **No `letter-spacing` on Arabic text.** A browser fact, not an Odoo one: letter-spacing breaks
   the joined letters of cursive scripts (MDN,
   [letter-spacing, internationalization concerns](https://developer.mozilla.org/en-US/docs/Web/CSS/letter-spacing#internationalization_concerns)).
@@ -279,11 +296,12 @@ client changes them later in the Theme tab of the editor.
 
 ### Other facts the generated module depends on
 
-- The tour test skips when `websocket-client` is not installed; install it, or a green run can
-  hide a tour that never ran.
+- The tour test skips with a reason when `websocket-client` is not installed; check the skipped
+  count, and install it, or a green run can hide a tour that never ran.
 - Install `rtlcss` on the server when the site has an RTL language such as Arabic.
 - Bump the manifest `version` on every deploy to Odoo.sh.
-- Static files are cached for about a week; rename a changed file.
+- Static files are cached for about a week: give a changed image or video a new name. Do not
+  rename bundled SCSS or JS: after editing one, drop the built bundles ("Development loop").
 
 ## Odoo 19 trial (2026-12-07)
 

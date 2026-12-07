@@ -47,10 +47,13 @@ def main(argv=None):
     else:
         for f in findings:
             print(f"{f.path}:{f.line}: [odoo #{f.rule}] {f.message}")
-        if skipped:
-            print("skipped (no Odoo version, pass --odoo): " + ", ".join(skipped), file=sys.stderr)
+        notice = "skipped (no Odoo version, pass --odoo): " + ", ".join(skipped) if skipped else ""
+        if notice:
+            print(notice, file=sys.stderr)
         if not findings:
-            print(f"{args.module_path}: no findings")
+            # The skip notice also goes on stdout, so a run that discards stderr does not read
+            # as fully clean.
+            print(f"{args.module_path}: no findings" + (f"; {notice}" if notice else ""))
     return 1 if findings else 0
 
 

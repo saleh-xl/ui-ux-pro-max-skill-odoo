@@ -518,9 +518,16 @@ class GeneratorTests(unittest.TestCase):
             "after nested block": ("scss", ".x { .y { color: red; } letter-spacing: .1em; }"),
             "after nested block 2": ("scss", ".x { .y { color: red; } margin-left: 1rem; }"),
             "pot without en.po": ("pot", ""),
+            # Final review: "//" inside url(...) or a string is not a comment, and vendored
+            # files under static/lib are scanned like the rest of the module.
+            "protocol-relative url": ("scss", ".b { background: url(//x.y/z.png); padding-right: 2px; }"),
+            "slashes in a string": ("scss", '.b { content: "//"; float: left; }'),
+            "vendored static/lib": ("lib", ".v { margin-left: 1px; }"),
         }
         expected = {"quoted width": [], "zero !important": [], "after nested block": [1],
-                    "after nested block 2": [3], "pot without en.po": []}
+                    "after nested block 2": [3], "pot without en.po": [],
+                    "protocol-relative url": [3], "slashes in a string": [3],
+                    "vendored static/lib": [3]}
         for name, (kind, text) in cases.items():
             with self.subTest(case=name), Generated(19) as gen:
                 guards = load_generated_guards(gen.module / "tests/test_guards.py")
@@ -530,6 +537,10 @@ class GeneratorTests(unittest.TestCase):
                 elif kind == "scss":
                     scss = gen.module / "static/src/scss/layout.scss"
                     write(scss, read(scss) + "\n" + text + "\n")
+                elif kind == "lib":
+                    vendored = gen.module / "static/lib/vendor/v.css"
+                    vendored.parent.mkdir(parents=True)
+                    write(vendored, text + "\n")
                 else:
                     (gen.module / "i18n/en.po").unlink()
                     (gen.module / f"i18n/{MODULE}.pot").write_text("", encoding="utf-8")
@@ -537,6 +548,30 @@ class GeneratorTests(unittest.TestCase):
                 checker_rules = sorted({f.rule for f in check_module(gen.module, None)[0]})
                 self.assertEqual(guard_rules, expected[name])
                 self.assertEqual(guard_rules, checker_rules)
+
+    def test_reference_module_layout_matches_generated_tree(self):
+        # The "Module layout" block of the reference describes the generated tree: every entry
+        # exists in a generated module (17-20, with --shop), and every generated file is listed
+        # or sits under a listed folder.
+        text = reference_text_or_none()
+        if text is None:
+            self.skipTest("no Odoo reference in this install")
+        listed = reference_layout_paths(text)
+        self.assertTrue(listed, "no tree block under ## Module layout")
+        generated = set()
+        for odoo in VERSIONS:
+            with Generated(odoo, shop=True) as gen:
+                generated |= set(all_files(gen.module))
+        folders = {"/".join(f.split("/")[:i]) + "/" for f in generated for i in range(1, f.count("/") + 1)}
+        for path in listed:
+            with self.subTest(listed=path):
+                self.assertIn(path, folders if path.endswith("/") else generated)
+        # A folder covers its files only when the block lists nothing below it.
+        leaf_folders = {p for p in listed if p.endswith("/") and not any(q != p and q.startswith(p) for q in listed)}
+        for path in sorted(generated):
+            with self.subTest(generated=path):
+                self.assertTrue(path in listed or any(path.startswith(p) for p in leaf_folders),
+                                f"{path} is not in the reference module layout")
 
     def test_generated_tour_skips_without_websocket(self):
         for odoo in VERSIONS:
@@ -583,6 +618,23 @@ class GeneratorTests(unittest.TestCase):
                     self.assertNotIn("Traceback", err + out_text)
                     self.assertEqual(all_files(tmp), ["blocker.txt"])
                     self.assertEqual(read(blocker), "x")
+
+    def test_missing_drive_or_share_exits_2(self):
+        # A mistyped drive letter (Q:/x) or an unreachable share: no parent exists, and the
+        # anchor is its own parent (Path("Q:/").parent == Path("Q:/")). Simulated by making
+        # every path missing; the search for the first existing parent must stop at the anchor.
+        with tempfile.TemporaryDirectory() as tmp:
+            missing = Path(tmp) / "no-drive" / "site"
+            with mock.patch.object(Path, "exists", lambda self: False):
+                with self.assertRaises(odoo_theme.GenerateError) as ctx:
+                    generate_theme(MODULE, 19, "", missing)
+                code, out, err = run_cli([MODULE, "--odoo", "19", "--output-dir", str(missing)])
+            self.assertIn("does not exist", str(ctx.exception))
+            self.assertIn(Path(missing.anchor).as_posix().rstrip("/"), str(ctx.exception).replace("\\", "/"))
+            self.assertEqual(code, 2)
+            self.assertIn("drive or share", err)
+            self.assertNotIn("Traceback", err + out)
+            self.assertEqual(list(Path(tmp).iterdir()), [])
 
     def test_temp_folder_failure_leaves_nothing(self):
         def fail(*args, **kwargs):
@@ -713,6 +765,37 @@ class GeneratorTests(unittest.TestCase):
             self.assertIn(name, read(module / "README.md"))
             findings, _ = check_module(module, 19)
             self.assertEqual(findings, [])
+
+
+def reference_text_or_none():
+    """The Claude-only reference, or None in an install that does not ship it."""
+    for parent in Path(__file__).resolve().parents:
+        path = parent / ".claude" / "skills" / "ui-ux-pro-max" / "references" / "odoo-website.md"
+        if path.is_file():
+            return path.read_text(encoding="utf-8")
+        if (parent / ".claude").is_dir():
+            return None
+    return None
+
+
+def reference_layout_paths(text):
+    """Paths of the tree block under `## Module layout`, relative to the module folder.
+
+    Two spaces of indent per level; an entry may hold several parts (`static/src/`); a folder
+    ends with "/"; `<snippet>` stands for the example block s_website_example_hero.
+    """
+    section = text[text.index("## Module layout"):]
+    block = section[section.index("```") + 3:]
+    block = block[block.index("\n") + 1:block.index("```")]
+    stack, paths = [], []
+    for line in block.splitlines()[1:]:  # the first line is the module folder itself
+        if not line.strip():
+            continue
+        depth = (len(line) - len(line.lstrip(" "))) // 2 - 1
+        name = line.split()[0].replace("<snippet>", f"s_{MODULE}_hero")
+        stack[depth:] = [name]
+        paths.append("".join(stack))
+    return paths
 
 
 def load_generated_module(path, extra_modules=None):

@@ -179,6 +179,45 @@ class TestOdooStack(unittest.TestCase):
         self.assertIn("not something Odoo enforces", row["Description"])
         self.assertEqual(row["Severity"], "Medium")
 
+    def test_odoo_img_size_rule_covers_every_version_the_checker_flags(self):
+        # The checker and the generated guards flag <img width/height> on every version; the
+        # editor's image Size option writes an inline width on 17.0-20.0 (final review).
+        import tempfile
+        from odoo_rules import SUPPORTED_VERSIONS, check_module
+        row = {r["No"]: r for r in _rows()}["2"]
+        numbers = [int(n) for n in re.findall(r"(1[7-9]|20)\.0", row["Applies To"])]
+        low, high = numbers[0], _newest_version(row["Applies To"])
+        self.assertNotIn("observed on odoo", row["Description"].casefold())
+        view = '<odoo><template id="t"><img src="/a.png" width="4" alt=""/></template></odoo>'
+        for version in SUPPORTED_VERSIONS:
+            with self.subTest(version=version), tempfile.TemporaryDirectory() as tmp:
+                module = Path(tmp) / "website_example"
+                (module / "views").mkdir(parents=True)
+                (module / "__manifest__.py").write_text(repr({"version": f"{version}.0.1.0.0"}), encoding="utf-8")
+                (module / "views" / "a.xml").write_text(view, encoding="utf-8")
+                flagged = 2 in {f.rule for f in check_module(module, version)[0]}
+                self.assertEqual(flagged, low <= version <= high)
+
+    def test_odoo_tour_rule_matches_the_generated_skip(self):
+        # Rule 42 and the reference describe what the generated tests/test_tour.py does: it skips
+        # with a reason when websocket-client is missing (controller ruling, final review).
+        row = {r["No"]: r for r in _rows()}["42"]
+        text = " ".join(row.values())
+        self.assertNotIn("fail", row["Guideline"].casefold())
+        self.assertNotIn("assertIsNotNone", text)
+        for needle in ("skips with a clear reason", "skipped count", "install websocket-client",
+                       "test host"):
+            self.assertIn(needle, text)
+        reference = _reference_text_or_none()
+        if reference is None:
+            self.skipTest("no Odoo reference in this install")
+        bullet = reference[reference.index("- **Tours need Chrome and `websocket-client`.**"):]
+        bullet = bullet[:bullet.index("\n- ", 2)]
+        self.assertNotIn("fail or warn", bullet)
+        for needle in ("skips with a clear reason", "skipped count", "install `websocket-client`",
+                       "test host"):
+            self.assertIn(needle, bullet)
+
     def test_odoo_rows_have_no_denylisted_terms(self):
         denylist = os.environ.get("UIPRO_ODOO_DENYLIST")
         if not denylist or not Path(denylist).is_file():

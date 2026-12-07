@@ -189,9 +189,13 @@ def generate_theme(module, odoo, display_name, output_dir, shop=False, colors=No
         if target.exists() and (not target.is_dir() or any(target.iterdir())):
             raise GenerateError(f"{target} already exists and is not empty; choose another --output-dir")
         if not output_dir.exists():
-            created_root = output_dir
-            while not created_root.parent.exists():
-                created_root = created_root.parent
+            root = output_dir
+            while not root.parent.exists():
+                if root.parent == root.parent.parent:  # the anchor (Q:/, \\server\share) is missing
+                    raise GenerateError(f"--output-dir {output_dir}: the drive or share {root.parent} "
+                                        "does not exist")
+                root = root.parent
+            created_root = root
         output_dir.mkdir(parents=True, exist_ok=True)
         tmp = Path(tempfile.mkdtemp(prefix=f".{module}-", dir=output_dir))
         for rel, text in files.items():
