@@ -167,6 +167,10 @@ class GeneratorTests(unittest.TestCase):
                 self.assertEqual(manifest["version"], f"{odoo}.0.1.0.0")
                 self.assertEqual(manifest["depends"], ["website"])
                 self.assertEqual(manifest["license"], "LGPL-3")
+                # Odoo 19 trial: no author logs "Missing `author` key" on 19.0/20.0 and credits
+                # Odoo S.A. on 17.0/18.0; each version's manifest links the proof.
+                self.assertTrue(manifest["author"].strip())
+                self.assertIn(f"/blob/{odoo}.0/odoo/modules/module.py#L", read(gen.module / "__manifest__.py"))
                 self.assertEqual(manifest["pre_init_hook"], "pre_init_hook")
                 self.assertEqual(manifest["post_init_hook"], "post_init_hook")
                 self.assertLessEqual(set(manifest["assets"]), set(PROFILE_BUNDLES[profile].values()))
