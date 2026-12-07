@@ -49,6 +49,25 @@ PALETTE_SOURCE = {
 BUILDER_ONLY_BUNDLES = ("website.website_builder_assets", "website.assets_inside_builder_iframe",
                         "website.assets_theme_colors_preview")
 
+SHOP_FILES = {"views/shop.xml", "static/src/scss/shop.scss"}
+# The product card root of website_sale.products_item on each branch, read from the source: a
+# <form> with a static class on 17.0/18.0, a <form> (19.0) or <article> (20.0) with t-attf-class.
+SHOP_CARD_XPATH = {
+    17: ("//form[hasclass('oe_product_cart')]", "class"),
+    18: ("//form[hasclass('oe_product_cart')]", "class"),
+    19: ("//form[contains(@t-attf-class, 'oe_product_cart')]", "t-attf-class"),
+    20: ("//article[contains(@t-attf-class, 'oe_product_cart')]", "t-attf-class"),
+}
+# Files that define website_sale.products_item and website_sale.products on each branch.
+SHOP_SOURCES = {
+    17: ("addons/website_sale/views/templates.xml",),
+    18: ("addons/website_sale/views/templates.xml",),
+    19: ("addons/website_sale/views/product_tile_templates.xml", "addons/website_sale/views/templates.xml"),
+    20: ("addons/website_sale/templates/product_tile_templates.xml",
+         "addons/website_sale/templates/shop_page_templates.xml"),
+}
+BLOB_LINK = re.compile(r"https://github\.com/odoo/odoo/blob/([0-9]+)\.0/")
+
 
 def expected_files(module, odoo):
     s = f"s_{module}_hero"
@@ -331,6 +350,10 @@ class GeneratorTests(unittest.TestCase):
                     for path in gen.module.rglob("*.js"):
                         self.assertTrue(read(path).startswith(ODOO_MODULE_HEADER), path.name)
                     self.assertIn('import wTourUtils from "@website/js/tours/tour_utils"', tour)
+                    # the panel shows the translated name, so the drag step keys on data-snippet
+                    self.assertIn(f"#oe_snippets .oe_snippet:has(.oe_snippet_body[data-snippet='s_{MODULE}_hero'])"
+                                  " .oe_snippet_thumbnail:not(.o_we_already_dragging)", tour)
+                    self.assertNotIn("wTourUtils.dragNDrop(", tour)
                     self.assertIn("iframe .", tour)
                     self.assertNotIn(":iframe", tour)
                 else:
@@ -338,6 +361,114 @@ class GeneratorTests(unittest.TestCase):
                 launcher = read(gen.module / "tests/test_tour.py")
                 self.assertIn(f"'{MODULE}_editor'", launcher)
                 self.assertIn("websocket", launcher)
+
+    def test_hero_comments_name_the_js_kind(self):
+        # 17.0/18.0 ship a publicWidget, 19.0/20.0 an Interaction: shared comments say which.
+        for odoo in VERSIONS:
+            with self.subTest(odoo=odoo), Generated(odoo) as gen:
+                scss = read(gen.module / f"static/src/snippets/s_{MODULE}_hero/hero.scss")
+                view = read(gen.module / f"views/snippets/s_{MODULE}_hero.xml")
+                for text in (scss, view):
+                    if odoo in LEGACY_VERSIONS:
+                        self.assertNotIn("interaction", text.lower())
+                        self.assertIn("public widget", text)
+                    else:
+                        self.assertIn("interaction", text)
+                        self.assertNotIn("public widget", text)
+
+    def test_shop_adds_website_sale_and_files(self):
+        page_cls, card_cls = f"o_{MODULE}_shop", f"o_{MODULE}_product_card"
+        for odoo in VERSIONS:
+            with self.subTest(odoo=odoo), Generated(odoo, shop=True) as gen:
+                expected = expected_files(MODULE, odoo) | SHOP_FILES
+                self.assertEqual(set(all_files(gen.module)), expected)
+                self.assertEqual(all_files(gen.tmp.name), sorted(f"{MODULE}/{f}" for f in expected))
+                manifest = ast.literal_eval(read(gen.module / "__manifest__.py"))
+                self.assertEqual(manifest["depends"], ["website", "website_sale"])
+                data = manifest["data"]
+                self.assertIn("views/shop.xml", data)
+                self.assertEqual(data[-1], "views/snippets/snippets.xml")
+                self.assertEqual(data.index("views/shop.xml"), data.index("views/layout.xml") + 1)
+                frontend = manifest["assets"]["web.assets_frontend"]
+                shop_scss = f"{MODULE}/static/src/scss/shop.scss"
+                self.assertEqual(frontend.index(shop_scss),
+                                 frontend.index(f"{MODULE}/static/src/scss/layout.scss") + 1)
+                self.assertEqual(sum(shop_scss in files for files in manifest["assets"].values()), 1)
+
+                # two small inherits that only add a class (no text, no replaced block)
+                tree = ET.parse(gen.module / "views/shop.xml")
+                found = {}
+                for template in tree.iter("template"):
+                    xpaths = template.findall("xpath")
+                    self.assertEqual(len(xpaths), 1)
+                    self.assertEqual(xpaths[0].get("position"), "attributes")
+                    attrs = list(xpaths[0])
+                    self.assertEqual(len(attrs), 1)
+                    self.assertEqual(attrs[0].tag, "attribute")
+                    self.assertEqual(attrs[0].get("separator"), " ")
+                    self.assertIsNone(attrs[0].get("remove"))
+                    found[template.get("id")] = (template.get("inherit_id"), xpaths[0].get("expr"),
+                                                 attrs[0].get("name"), attrs[0].get("add"))
+                card_xpath, card_attr = SHOP_CARD_XPATH[odoo]
+                self.assertEqual(found, {
+                    "shop_page": ("website_sale.products", "//div[@id='wrap']", "class", page_cls),
+                    "shop_product_card": ("website_sale.products_item", card_xpath, card_attr, card_cls),
+                })
+                self.assertEqual("".join(t.strip() for t in tree.getroot().itertext()), "",
+                                 "shop.xml holds no translatable text")
+
+                shop_xml = read(gen.module / "views/shop.xml")
+                scss = read(gen.module / "static/src/scss/shop.scss")
+                for text in (shop_xml, scss):
+                    self.assertEqual({int(v) for v in BLOB_LINK.findall(text)}, {odoo},
+                                     "every proof link is on this version's branch")
+                for source in SHOP_SOURCES[odoo]:
+                    self.assertIn(f"/blob/{odoo}.0/{source}#L", shop_xml)
+                self.assertIn(f"/blob/{odoo}.0/addons/website_sale/__manifest__.py#L", scss)
+                self.assertIn(f".{page_cls}", scss)
+                self.assertIn(f".{card_cls}", scss)
+                self.assertIsNone(HEX_RE.search(scss), "no brand colour outside primary_variables.scss")
+                self.assertNotRegex(scss, r"\brgb|hsl\(|#[0-9a-fA-F]")
+                for path in (gen.module / "views/shop.xml", gen.module / "static/src/scss/shop.scss"):
+                    self.assertNotIn(b"\r\n", path.read_bytes())
+                readme = read(gen.module / "README.md")
+                self.assertIn("`views/shop.xml`", readme)
+                self.assertIn("`website_sale`", readme)
+            with self.subTest(odoo=odoo, cli=True), tempfile.TemporaryDirectory() as tmp:
+                code, _, err = run_cli([MODULE, "--odoo", str(odoo), "--output-dir", tmp, "--shop"])
+                self.assertEqual(code, 0, err)
+                self.assertLessEqual({f"{MODULE}/{f}" for f in SHOP_FILES}, set(all_files(tmp)))
+
+    def test_shop_module_passes_checker(self):
+        for odoo in VERSIONS:
+            with self.subTest(odoo=odoo), Generated(odoo, shop=True, colors=("#111", "#222", "#333", "#444", "#555"),
+                                                    heading_font="Tajawal", body_font="Cairo") as gen:
+                findings, skipped = check_module(gen.module, odoo)
+                self.assertEqual(findings, [])
+                self.assertEqual(skipped, [])
+                guards = load_generated_guards(gen.module / "tests/test_guards.py")
+                self.assertEqual(guards.find_violations(gen.module), [])
+                # the .po files point at the generated templates and gain no shop entries
+                with Generated(odoo) as plain:
+                    for lang in ("ar", "en"):
+                        self.assertEqual(read(gen.module / f"i18n/{lang}.po"),
+                                         read(plain.module / f"i18n/{lang}.po"))
+                # shop.scss is scanned like every other stylesheet
+                scss = gen.module / "static/src/scss/shop.scss"
+                write(scss, read(scss) + "\n.x { margin-left: 1rem; }\n")
+                self.assertEqual(sorted({rule for rule, _ in guards.find_violations(gen.module)}), [3])
+                self.assertEqual(sorted({f.rule for f in check_module(gen.module, odoo)[0]}), [3])
+
+    def test_without_shop_no_sale_dependency(self):
+        for odoo in VERSIONS:
+            with self.subTest(odoo=odoo), Generated(odoo) as gen:
+                manifest = ast.literal_eval(read(gen.module / "__manifest__.py"))
+                self.assertEqual(manifest["depends"], ["website"])
+                self.assertFalse(SHOP_FILES & set(all_files(gen.module)))
+                for path in gen.module.rglob("*"):
+                    if path.is_file():
+                        self.assertNotIn("website_sale", read(path), path.name)
+                        self.assertNotIn(f"o_{MODULE}_shop", read(path), path.name)
 
     def test_legacy_has_no_builder_files(self):
         for odoo in LEGACY_VERSIONS:

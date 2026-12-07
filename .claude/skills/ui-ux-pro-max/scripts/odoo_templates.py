@@ -82,6 +82,14 @@ _LINE = {
         "tour_launcher_example": "addons/website/tests/test_snippets.py#L54",
         "start_tour": "odoo/tests/common.py#L2230",
         "tour_skip": "odoo/tests/common.py#L1027",
+        "shop_frontend": "addons/website_sale/__manifest__.py#L56",
+        "shop_page": "addons/website_sale/views/templates.xml#L289",
+        "shop_page_wrap": "addons/website_sale/views/templates.xml#L317",
+        "shop_card": "addons/website_sale/views/templates.xml#L183",
+        "shop_card_root": "addons/website_sale/views/templates.xml#L184",
+        "shop_class_hook": "addons/website_sale/views/templates.xml#L443",
+        "bs_radius": "addons/web/static/lib/bootstrap/scss/_variables.scss#L533",
+        "bs_shadow": "addons/web/static/lib/bootstrap/scss/_variables.scss#L539",
     },
     18: {
         "manifest_frontend": "addons/website/__manifest__.py#L193",
@@ -133,6 +141,14 @@ _LINE = {
         "tour_launcher_example": "addons/website/tests/test_snippets.py#L59",
         "start_tour": "odoo/tests/common.py#L2514",
         "tour_skip": "odoo/tests/common.py#L1268",
+        "shop_frontend": "addons/website_sale/__manifest__.py#L81",
+        "shop_page": "addons/website_sale/views/templates.xml#L313",
+        "shop_page_wrap": "addons/website_sale/views/templates.xml#L341",
+        "shop_card": "addons/website_sale/views/templates.xml#L183",
+        "shop_card_root": "addons/website_sale/views/templates.xml#L184",
+        "shop_class_hook": "addons/website_sale/views/templates.xml#L245",
+        "bs_radius": "addons/web/static/lib/bootstrap/scss/_variables.scss#L549",
+        "bs_shadow": "addons/web/static/lib/bootstrap/scss/_variables.scss#L560",
     },
     19: {
         "manifest_frontend": "addons/website/__manifest__.py#L230",
@@ -176,6 +192,14 @@ _LINE = {
         "tour_launcher_example": "addons/website/tests/test_snippets.py#L61",
         "start_tour": "odoo/tests/common.py#L2590",
         "tour_skip": "odoo/tests/common.py#L1274",
+        "shop_frontend": "addons/website_sale/__manifest__.py#L88",
+        "shop_page": "addons/website_sale/views/templates.xml#L513",
+        "shop_page_wrap": "addons/website_sale/views/templates.xml#L560",
+        "shop_card": "addons/website_sale/views/product_tile_templates.xml#L7",
+        "shop_card_root": "addons/website_sale/views/product_tile_templates.xml#L41",
+        "shop_class_hook": "addons/website_sale/views/templates.xml#L2455",
+        "bs_radius": "addons/web/static/lib/bootstrap/scss/_variables.scss#L549",
+        "bs_shadow": "addons/web/static/lib/bootstrap/scss/_variables.scss#L560",
     },
     20: {
         "manifest_frontend": "addons/website/__manifest__.py#L286",
@@ -220,6 +244,14 @@ _LINE = {
         "tour_launcher_example": "addons/website/tests/test_snippets.py#L63",
         "start_tour": "odoo/tests/common.py#L3004",
         "tour_skip": "odoo/tests/common.py#L1593",
+        "shop_frontend": "addons/website_sale/__manifest__.py#L98",
+        "shop_page": "addons/website_sale/templates/shop_page_templates.xml#L117",
+        "shop_page_wrap": "addons/website_sale/templates/shop_page_templates.xml#L172",
+        "shop_card": "addons/website_sale/templates/product_tile_templates.xml#L7",
+        "shop_card_root": "addons/website_sale/templates/product_tile_templates.xml#L42",
+        "shop_class_hook": "addons/website_sale/templates/shop_page_templates.xml#L1327",
+        "bs_radius": "addons/web/static/lib/bootstrap/scss/_variables.scss#L549",
+        "bs_shadow": "addons/web/static/lib/bootstrap/scss/_variables.scss#L560",
     },
 }
 
@@ -261,16 +293,13 @@ def render(profile, ctx, shop=False):
         raise ValueError(f"unknown profile: {profile!r}")
     names = _names(ctx)
     names["profile"] = profile
+    names["shop"] = bool(shop)
+    names["js_word"] = README_PARTS[profile]["js_word"]
     files = _render_common(names)
     files.update(_render_legacy(names) if profile == "legacy" else _render_builder(names))
     if shop:
         files.update(_render_shop(profile, names))
     return files
-
-
-def _render_shop(profile, names):
-    """Shop extras (website_sale): not available yet."""
-    return {}
 
 
 def _names(ctx):
@@ -307,18 +336,22 @@ def _t(text, names, **extra):
 
 # ------------------------------------------------------------------ manifest
 
+def _frontend_assets(n):
+    """Site styles and public JavaScript, SCSS in layer order (shop.scss with --shop)."""
+    m = n["module"]
+    layers = ["tokens", "typography", "components", "layout"] + (["shop"] if n["shop"] else [])
+    return [
+        *[f"{m}/static/src/scss/{layer}.scss" for layer in layers],
+        f"{m}/static/src/snippets/**/*.scss",
+        f"{m}/static/src/snippets/**/*.js",
+    ]
+
+
 def _builder_assets(n):
     m = n["module"]
     return {
         # site styles and public JavaScript, SCSS in layer order
-        "web.assets_frontend": [
-            f"{m}/static/src/scss/tokens.scss",
-            f"{m}/static/src/scss/typography.scss",
-            f"{m}/static/src/scss/components.scss",
-            f"{m}/static/src/scss/layout.scss",
-            f"{m}/static/src/snippets/**/*.scss",
-            f"{m}/static/src/snippets/**/*.js",
-        ],
+        "web.assets_frontend": _frontend_assets(n),
         # palette and fonts, edited from the Theme tab
         "web._assets_primary_variables": [f"{m}/static/src/scss/primary_variables.scss"],
         # editor option code (19.0/20.0 builder)
@@ -332,14 +365,7 @@ def _legacy_assets(n):
     m = n["module"]
     return {
         # site styles and public JavaScript, SCSS in layer order
-        "web.assets_frontend": [
-            f"{m}/static/src/scss/tokens.scss",
-            f"{m}/static/src/scss/typography.scss",
-            f"{m}/static/src/scss/components.scss",
-            f"{m}/static/src/scss/layout.scss",
-            f"{m}/static/src/snippets/**/*.scss",
-            f"{m}/static/src/snippets/**/*.js",
-        ],
+        "web.assets_frontend": _frontend_assets(n),
         # palette and fonts, edited from the Theme tab
         "web._assets_primary_variables": [f"{m}/static/src/scss/primary_variables.scss"],
         # editor option code (17.0/18.0 web_editor), outside snippets/ so the site never loads it
@@ -353,9 +379,10 @@ PROFILE_ASSETS = {"legacy": _legacy_assets, "builder": _builder_assets}
 
 
 def _data_files(n):
-    """Manifest 'data': layout, each snippet (and its 17.0/18.0 option view), then snippets.xml."""
+    """Manifest 'data': layout (and the shop hooks), each snippet (and its 17.0/18.0 option view),
+    then snippets.xml."""
     s = n["snippet"]
-    data = ["views/layout.xml", f"views/snippets/{s}.xml"]
+    data = ["views/layout.xml"] + (["views/shop.xml"] if n["shop"] else []) + [f"views/snippets/{s}.xml"]
     if n["profile"] == "legacy":
         data.append(f"views/snippets/{s}_options.xml")
     data.append("views/snippets/snippets.xml")
@@ -364,6 +391,7 @@ def _data_files(n):
 
 def _manifest(n, assets):
     data = _data_files(n)
+    depends = ["website", "website_sale"] if n["shop"] else ["website"]
     lines = [
         "# Manifest of a website theme module (generated by UI UX Pro Max odoo_theme.py).",
         f"# Bundles: {link(n['v'], 'manifest_frontend')}",
@@ -377,7 +405,7 @@ def _manifest(n, assets):
         f"    'version': '{n['v']}.0.1.0.0',",
         "    'category': 'Website/Website',",
         "    'license': 'LGPL-3',",
-        "    'depends': ['website'],",
+        f"    'depends': {depends!r},",
         "    # views before the templates that call them: layout, each snippet, then snippets.xml",
         "    'data': [",
         *[f"        {rel!r}," for rel in data],
@@ -510,7 +538,7 @@ HERO_SCSS = '''\
         border-radius: var(--$module-radius);
     }
 
-    // Reveal on scroll, driven by hero.js. Without the interaction (editor, no JavaScript)
+    // Reveal on scroll, driven by hero.js. Without the $js_word (editor, no JavaScript)
     // the content stays visible.
     &.${prefix}_hero_ready .${snippet}_content {
         transition: opacity .6s ease, transform .6s ease;
@@ -652,7 +680,7 @@ def _hero_xml(n):
     return _t('''\
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    Example snippet $snippet: copy this file, its SCSS and its interaction to make more.
+    Example snippet $snippet: copy this file, its SCSS and its $js_word to make more.
     The text is the Arabic source; i18n/en.po holds the English.
     No width/height on <img>: hero.scss reserves the space with aspect-ratio.
     Image record website.s_text_image_default_image: $L_default_image
@@ -1020,7 +1048,7 @@ from the website editor.
   snippet styles.
 - `static/src/snippets/$snippet/hero.js`: the $js_word of the example block.
   $js_note
-$option_item
+$option_item$shop_item
 - `i18n/`: Arabic is the source language. `ar.po` maps each Arabic text to itself, `en.po` holds
   the English. Do not add a `.pot` file. `hooks.py` activates Arabic before the data loads.
 - `tests/`: install checks, static rule guards and the editor tour launcher.
@@ -1068,6 +1096,11 @@ README_PARTS = {
     },
 }
 
+README_SHOP_ITEM = """
+- `views/shop.xml` and `static/src/scss/shop.scss` (`--shop`): the module depends on
+  `website_sale`. Two inherits only add a class, to the shop page (`website_sale.products`) and to
+  each product card (`website_sale.products_item`); `shop.scss` styles them."""
+
 AUDIT_MD = '''\
 # Decision log
 
@@ -1083,8 +1116,9 @@ TOUR_LAUNCHER_ARGS = {17: '"/"', 18: '"/"', 19: '"/"', 20: '"/", True'}
 def _readme(n):
     part = README_PARTS[n["profile"]]
     option_note = BUILDER_OPTION_NOTE.get(n["v"], "")
-    return _t(README_MD, n, js_word=part["js_word"], js_note=part["js_note"],
-              option_item=_t(part["option_item"], n, option_note=option_note))
+    return _t(README_MD, n, js_note=part["js_note"],
+              option_item=_t(part["option_item"], n, option_note=option_note),
+              shop_item=README_SHOP_ITEM if n["shop"] else "")
 
 
 def _render_common(n):
@@ -1478,3 +1512,90 @@ def _render_legacy(n):
     if v == 17:
         files[f"static/src/img/snippets_thumbs/{s}.svg"] = _t(THUMBNAIL_17_SVG, n)
     return files
+
+
+# ------------------------------------------------------------------ shop extras (--shop, website_sale)
+
+SHOP_XML = '''\
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Shop hooks of $module (website_sale, Odoo $odoo.0). Each inherit only adds a class, so
+    website_sale keeps its markup and its editor options; static/src/scss/shop.scss holds the look.
+    Shop page website_sale.products: $L_shop_page
+        <div id="wrap"> with a static class: $L_shop_page_wrap
+    Product card website_sale.products_item: $L_shop_card
+        $card_note: $L_shop_card_root
+    Same kind of class hook in website_sale: $L_shop_class_hook
+-->
+<odoo>
+
+<template id="shop_page" inherit_id="website_sale.products" name=$page_name>
+    <xpath expr="//div[@id='wrap']" position="attributes">
+        <attribute name="class" add="${prefix}_shop" separator=" "/>
+    </xpath>
+</template>
+
+<template id="shop_product_card" inherit_id="website_sale.products_item" name=$card_name>
+    <xpath expr="$card_xpath" position="attributes">
+        <attribute name="$card_attr" add="${prefix}_product_card" separator=" "/>
+    </xpath>
+</template>
+
+</odoo>
+'''
+
+# Root element of the product card (website_sale.products_item) on each branch, as the source
+# writes it (_LINE[v]["shop_card_root"]): xpath, attribute that holds its classes, comment.
+SHOP_CARD = {
+    17: ("//form[hasclass('oe_product_cart')]", "class",
+         "Card root, a <form> with a static class"),
+    18: ("//form[hasclass('oe_product_cart')]", "class",
+         "Card root, a <form> with a static class"),
+    19: ("//form[contains(@t-attf-class, 'oe_product_cart')]", "t-attf-class",
+         "Card root, a <form> whose classes are in t-attf-class"),
+    20: ("//article[contains(@t-attf-class, 'oe_product_cart')]", "t-attf-class",
+         "Card root, an <article> whose classes are in t-attf-class"),
+}
+
+SHOP_SCSS = '''\
+// Shop of $module. views/shop.xml adds .${prefix}_shop to the shop page and
+// .${prefix}_product_card to each product card; their look lives here. Bootstrap and Odoo
+// variables only: brand colours stay in primary_variables.scss. Logical properties only.
+// Loaded in web.assets_frontend after website_sale's own styles (the module depends on it):
+//     $L_shop_frontend
+// $$border-radius-lg: $L_bs_radius
+// $$box-shadow-sm: $L_bs_shadow
+.${prefix}_shop {
+    padding-block-end: $$spacer * 2;
+}
+
+.${prefix}_product_card {
+    border-radius: $$border-radius-lg;
+    transition: box-shadow .2s ease;
+
+    &:hover,
+    &:focus-within {
+        box-shadow: $$box-shadow-sm;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        transition: none;
+    }
+}
+'''
+
+
+def _render_shop(profile, n):
+    """Shop extras (website_sale): class hooks on the shop page and product card, and their SCSS.
+
+    The manifest part (depends, data, frontend bundle) is rendered with the other files from
+    n["shop"]. The inherits hold no text, so the .po files gain no entry.
+    """
+    d = n["display"]
+    card_xpath, card_attr, card_note = SHOP_CARD[n["v"]]
+    return {
+        "views/shop.xml": _t(SHOP_XML, n, page_name=quoteattr(f"{d}: shop page"),
+                             card_name=quoteattr(f"{d}: product card"), card_xpath=card_xpath,
+                             card_attr=card_attr, card_note=card_note),
+        "static/src/scss/shop.scss": _t(SHOP_SCSS, n),
+    }
