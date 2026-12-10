@@ -45,7 +45,8 @@
       "avalonia",
       "uno",
       "uwp",
-      "pyside6-qss"
+      "pyside6-qss",
+      "odoo"
     ],
     "interpretation": "Run every hard-negative case against all registered domains and stacks. Any returned row is an implicit grade-0 false positive; aggregate reporting may cap this cross-product separately."
   },
@@ -2261,6 +2262,90 @@
         "multi-acceptable"
       ],
       "notes": "Describes the failure mode rather than repeating the title."
+    },
+    {
+      "id": "stack-odoo-snippet-image-size",
+      "split": "calibration",
+      "mode": "stack",
+      "query": "snippet image width height editor",
+      "stack": "odoo",
+      "judgments": [
+        {
+          "identity": {
+            "Category": "Editor Options",
+            "Guideline": "No width or height attributes on snippet img"
+          },
+          "grade": 2
+        }
+      ],
+      "tags": [
+        "stack-positive",
+        "exact-intent"
+      ],
+      "notes": "Canonical Odoo editor rule about inline styles on snippet images."
+    },
+    {
+      "id": "stack-odoo-arabic-letter-spacing-paraphrase",
+      "split": "held_out",
+      "mode": "stack",
+      "query": "Arabic headings look broken with tracking in an Odoo theme",
+      "stack": "odoo",
+      "judgments": [
+        {
+          "identity": {
+            "Category": "RTL & Arabic",
+            "Guideline": "No letter-spacing on Arabic text"
+          },
+          "grade": 2
+        }
+      ],
+      "tags": [
+        "stack-positive",
+        "paraphrase"
+      ],
+      "notes": "Describes the symptom rather than repeating the rule title."
+    },
+    {
+      "id": "stack-odoo-interaction-api",
+      "split": "calibration",
+      "mode": "stack",
+      "query": "publicWidget or Interaction for snippet JavaScript",
+      "stack": "odoo",
+      "judgments": [
+        {
+          "identity": {
+            "Category": "Interactions",
+            "Guideline": "Use the public JavaScript API of the version: publicWidget or Interaction"
+          },
+          "grade": 2
+        }
+      ],
+      "tags": [
+        "stack-positive",
+        "exact-intent"
+      ],
+      "notes": "Picks the public JavaScript API that matches the Odoo version."
+    },
+    {
+      "id": "stack-odoo-pot-drops-translations-paraphrase",
+      "split": "held_out",
+      "mode": "stack",
+      "query": "translations vanish after updating the module even though they are in the po file",
+      "stack": "odoo",
+      "judgments": [
+        {
+          "identity": {
+            "Category": "RTL & Arabic",
+            "Guideline": "Do not ship a .pot file when Arabic is the source language"
+          },
+          "grade": 2
+        }
+      ],
+      "tags": [
+        "stack-positive",
+        "paraphrase"
+      ],
+      "notes": "Describes the symptom of a stale .pot rather than naming the file."
     }
   ]
 }

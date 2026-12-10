@@ -115,6 +115,8 @@ OFFICIAL_SOURCE_HOSTS = {
     # form error-handling guidelines.
     "baymard.com", "designsystem.ontario.ca", "www.nngroup.com",
 }
+# Odoo rows span several versions: "odoo 19.0", "odoo 18.0-20.0", "odoo 19.0+".
+ODOO_APPLIES_TO_RE = re.compile(r"^odoo (1[7-9]|20)\.0(\+|-(1[7-9]|20)\.0)?$")
 STACK_OFFICIAL_HOSTS = {
     "react": {"react.dev"},
     "nextjs": {"nextjs.org"},
@@ -139,6 +141,7 @@ STACK_OFFICIAL_HOSTS = {
     "threejs": {"threejs.org", "github.com", "www.npmjs.com", "www.w3.org"},
     "laravel": {"laravel.com"},
     "pyside6-qss": {"doc.qt.io", "qfluentwidgets.com"},
+    "odoo": {"www.odoo.com", "github.com", "www.w3.org", "developer.mozilla.org"},
 }
 REQUIRED_UX_GUIDANCE = {
     "Focus Not Obscured (Minimum)": "Web",
@@ -821,7 +824,12 @@ def _check_stack_freshness_contract(stack, rows, problems):
         status = row.get("Status", "")
         applies_to = row.get("Applies To", "").strip().casefold()
         expected = STACK_CURRENT_APPLICABILITY[stack]
-        if not applies_to or not applies_to.startswith(stack):
+        if stack == "odoo":
+            if not ODOO_APPLIES_TO_RE.match(applies_to):
+                problems.append(
+                    f"{identity} Applies To must match 'odoo N.0', 'odoo A.0-B.0' "
+                    "or 'odoo N.0+' with N in 17..20")
+        elif not applies_to or not applies_to.startswith(stack):
             problems.append(f"{identity} Applies To must start with '{stack}'")
         elif status == "active" and not applies_to.startswith(expected):
             problems.append(f"{identity} Applies To must target '{expected}'")

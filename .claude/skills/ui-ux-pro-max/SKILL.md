@@ -1,11 +1,11 @@
 ---
 name: ui-ux-pro-max
-description: "UI/UX design intelligence for web, mobile, and desktop. This skill should be used when designing, building, reviewing, or fixing interfaces, including pages, components, design systems, accessibility, interaction, responsive layout, typography, color, charts, and stack-specific UI implementation. Searchable local data: 80 searchable styles (51 active), 194 product palettes and reasoning profiles, 74 font pairings, 141 UX guidelines, 105 icons, 20 GSAP presets, 25 chart types, and 23 stacks."
+description: "UI/UX design intelligence for web, mobile, and desktop. This skill should be used when designing, building, reviewing, or fixing interfaces, including pages, components, design systems, accessibility, interaction, responsive layout, typography, color, charts, and stack-specific UI implementation. Searchable local data: 80 searchable styles (51 active), 194 product palettes and reasoning profiles, 74 font pairings, 141 UX guidelines, 105 icons, 20 GSAP presets, 25 chart types, and 24 stacks."
 ---
 
 # UI/UX Pro Max - Design Intelligence
 
-Searchable local UI/UX guidance: 80 searchable styles (51 active), 194 product palettes and exact reasoning profiles, 74 font pairings, 141 UX guidelines, 105 curated icons, 20 GSAP presets, 25 chart types, and 23 technology stacks.
+Searchable local UI/UX guidance: 80 searchable styles (51 active), 194 product palettes and exact reasoning profiles, 74 font pairings, 141 UX guidelines, 105 curated icons, 20 GSAP presets, 25 chart types, and 24 technology stacks.
 
 ## When to Apply
 
@@ -70,7 +70,7 @@ Extract from the user request:
 - **Product type**: SaaS, e-commerce, portfolio, dashboard, entertainment, tool, productivity, or hybrid
 - **Target audience & context**: age group, usage context (commute, leisure, work)
 - **Style keywords**: playful, vibrant, minimal, dark mode, content-first, immersive, etc.
-- **Stack**: detect from the project — check `package.json` deps (react/next/vue/svelte/nuxt/@angular), `pubspec.yaml` (Flutter), `*.xcodeproj`/`Package.swift` (SwiftUI), `composer.json` (Laravel), or React Native markers (`app.json` + `react-native` dep). If nothing is detectable and stack guidance matters, ask the user. **Never assume a stack** — a hardcoded default silently misroutes every recommendation.
+- **Stack**: detect from the project — check `package.json` deps (react/next/vue/svelte/nuxt/@angular), `pubspec.yaml` (Flutter), `*.xcodeproj`/`Package.swift` (SwiftUI), `composer.json` (Laravel), React Native markers (`app.json` + `react-native` dep), or an Odoo module (a folder with `__manifest__.py` whose `depends` includes `website` → stack `odoo`; the Odoo version is the first part of its `version`, e.g. `19.0.1.0.0` is 19; ask the user if the manifest has none — see "Odoo websites"). If nothing is detectable and stack guidance matters, ask the user. **Never assume a stack** — a hardcoded default silently misroutes every recommendation.
 
 ### Step 2: Generate Design System (REQUIRED for new pages/projects)
 
@@ -189,7 +189,29 @@ Domain is auto-detected from the query if `--domain` is omitted — but auto-det
 python scripts/search.py "<keyword>" --stack <stack>
 ```
 
-**Available stacks:** `react`, `nextjs`, `vue`, `svelte`, `astro`, `nuxtjs`, `nuxt-ui`, `angular`, `laravel`, `swiftui`, `react-native`, `flutter`, `jetpack-compose`, `html-tailwind`, `shadcn`, `threejs`, `javafx`, `wpf`, `winui`, `avalonia`, `uno`, `uwp`. Use the stack detected in Step 1.
+**Available stacks:** `react`, `nextjs`, `vue`, `svelte`, `astro`, `nuxtjs`, `nuxt-ui`, `angular`, `laravel`, `swiftui`, `react-native`, `flutter`, `jetpack-compose`, `html-tailwind`, `shadcn`, `threejs`, `javafx`, `wpf`, `winui`, `avalonia`, `uno`, `uwp`, `pyside6-qss`, `odoo`. Use the stack detected in Step 1.
+
+### Odoo websites
+
+Use this when Step 1 finds an Odoo module (a folder with `__manifest__.py` whose `depends` includes `website`) or the user asks for an Odoo website theme. Read `references/odoo-website.md` first. It explains the editor model and holds a version matrix with proof links for Odoo 17 to 20.
+
+**New site:** run `python scripts/search.py "<product> <style>" --design-system`, then pass its result to the generator:
+
+```bash
+python scripts/odoo_theme.py <module> --odoo 17|18|19|20 [--name "<display>"] [--shop] [--colors "#hex,#hex,#hex,#hex,#hex"] [--heading-font "<Google font>"] [--body-font "<Google font>"] [--output-dir <dir>]
+```
+
+- **Module name:** `^[a-z][a-z0-9_]{2,}$`. Use `website_<name>` (for example `website_example`). Names that start with `theme_` are refused: Odoo's theming guide asks for `website_`, and `theme_*` modules go through website's per-website theme machinery, which breaks editing. Core Odoo module names are refused too.
+- **Version:** 17 and 18 use the legacy profile (`publicWidget`, `website.snippet_options`). 19 and 20 use the builder profile (`Interaction`, `html_builder` options: plugin classes on 19, XML in `website.BuilderOptions` on 20).
+- **`--shop`:** adds the `website_sale` dependency, `views/shop.xml` (class hooks on the shop page and the product card) and `static/src/scss/shop.scss`.
+- **`--colors`:** 5 hex colours, in Odoo's palette order `o-color-1` to `o-color-5`: Primary, Secondary, Muted (light surface), Background, Foreground from the `--design-system` COLORS block (slot 5 is the dark colour, Bootstrap `$dark`, often used for headings; body text contrasts automatically). The design system's Accent/CTA, Card and Muted Foreground colours are not carried over. They go into `web._assets_primary_variables`, so the client edits them in the editor's Theme tab.
+- **`--heading-font`, `--body-font`:** the Google fonts of the `--design-system` TYPOGRAPHY block (heading / body).
+- Exit code: 0 done, 2 refused (bad name, bad colours, folder not empty).
+
+**Existing module:** run `python scripts/odoo_check.py <module>` (add `--odoo 17|18|19|20` if the manifest has no series, `--json` for machine output). Exit code 0 clean, 1 findings, 2 bad input. Then search the rules of the area you change: `python scripts/search.py "<keyword>" --stack odoo`. Fix every finding before you commit.
+
+**Server notes:** the generated tour test skips with a reason when `websocket-client` is not installed, so a green run can hide a tour that never ran: check the skipped count, and install `websocket-client` on the test host. Install `rtlcss` on the server for Arabic (RTL) CSS. Bump the module `version` so Odoo.sh updates it on deploy. Static files are cached for about a week: give a changed image or video a new name. Do not rename bundled SCSS or JS: after editing one, drop the built bundles (see the reference, "Development loop").
+
 
 ---
 
